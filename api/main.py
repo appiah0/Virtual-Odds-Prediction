@@ -1,3 +1,4 @@
+import hashlib
 import os
 import sys
 from pathlib import Path
@@ -19,8 +20,9 @@ for _candidate in (_REPO_ROOT, _REPO_ROOT / "ml", _API_DIR):
 from features import FEATURES, OU_TARGETS, build_features
 
 ARTIFACT_PATH = os.getenv("MODEL_ARTIFACT_PATH", "instant_football_xgb.joblib")
+MC_SIMULATIONS = int(os.getenv("MC_SIMULATIONS", "10000"))
 
-app = FastAPI(title="Virtual Odds XGBoost Inference API")
+app = FastAPI(title="Virtual Odds XGBoost + Monte Carlo Inference API")
 
 
 class MatchInput(BaseModel):
@@ -63,6 +65,106 @@ def _blend_binary(p_xgb: np.ndarray, p_book: np.ndarray, alpha: float) -> np.nda
     if np.any(valid):
         out[valid] = alpha * p_xgb[valid] + (1.0 - alpha) * p_book[valid]
     return np.clip(out, 0.0, 1.0)
+
+
+def _match_seed(m: MatchInput, idx: int) -> int:
+    raw = (
+        f"{m.league}|{m.home}|{m.away}|"
+        f"{m.odds.get('home')}|{m.odds.get('draw')}|{m.odds.get('away')}|"
+        f"{m.home_stars}|{m.away_stars}|{idx}"
+    )
+    digest = hashlib.sha256(raw.encode("utf-8")).digest()
+    return int.from_bytes(digest[:4], "little")
+
+
+def _simulate_match_mc(
+    row: pd.Series,
+    m_in: MatchInput,
+    p_blend_3: np.ndarray,
+    p_imp_3: np.ndarray,
+    idx: int,
+    n_sims: int = MC_SIMULATIONS,
+) -> Dict[str, Any]:
+    """Run Monte Carlo simulations for a single match using XGBoost + market + form features."""
+    rng = np.random.default_rng(_match_seed(m_in, idx))
+
+    h_gf = float(row["home_roll5_gf"]) if pd.notna(row.get("home_roll5_gf")) else 1.45
+    h_ga = float(row["home_roll5_ga"]) if pd.notna(row.get("home_roll5_ga")) else 1.25
+    a_gf = float(row["away_roll5_gf"]) if pd.notna(row.get("away_roll5_gf")) else 1.35
+    a_ga = float(row["away_roll5_ga"]) if pd.notna(row.get("away_roll5_ga")) else 1.35
+
+    # Expected goal rates (lambdas) combining rolling form and match probability tilt
+    tilt_h = float(np.clip(p_blend_3[0] / max(np.mean(p_blend_3), 1e-6), 0.72, 1.38))
+    tilt_a = float(np.clip(p_blend_3[2] / max(np.mean(p_blend_3), 1e-6), 0.72, 1.38))
+
+    lam_h = float(np.clip(0.5 * (h_gf + a_ga) * (0.75 + 0.25 * tilt_h), 0.45, 3.60))
+    lam_a = float(np.clip(0.5 * (a_gf + h_ga) * (0.75 + 0.25 * tilt_a), 0.40, 3.40))
+
+    # Draw sensitivity so tight/balanced fixtures can produce realistic draws
+    draw_boost = float(np.clip((p_blend_3[1] - 0.24) * 0.65, -0.05, 0.14))
+
+    g_home = rng.poisson(lam_h, size=n_sims)
+    g_away = rng.poisson(lam_a, size=n_sims)
+
+    # Slight adjustment for draw tension on close scorelines
+    if draw_boost > 0:
+        close_mask = (np.abs(g_home - g_away) == 1) & (rng.random(size=n_sims) < draw_boost)
+        g_away[close_mask] = g_home[close_mask]
+
+    mc_h = float(np.mean(g_home > g_away))
+    mc_d = float(np.mean(g_home == g_away))
+    mc_a = float(np.mean(g_home < g_away))
+    mc_3 = np.array([mc_h, mc_d, mc_a], dtype=float)
+    mc_3 = mc_3 / max(mc_3.sum(), 1e-9)
+
+    # Combine XGBoost blended probabilities (55%) with Monte Carlo outcome distribution (45%)
+    final_3 = 0.55 * p_blend_3 + 0.45 * mc_3
+    final_3 = final_3 / max(final_3.sum(), 1e-9)
+
+    # Score each of the 3 outcomes (Home=0, Draw=1, Away=2) across:
+    # - final probability
+    # - edge over bookmaker implied probability (enables picking non-favorites / away / draw)
+    # - Monte Carlo simulation share
+    edge_3 = final_3 - p_imp_3
+    scores = (final_3 * 0.55) + (mc_3 * 0.35) + (np.maximum(edge_3, -0.05) * 0.90)
+
+    pick_idx = int(np.argmax(scores))
+    pick_labels = ["1", "X", "2"]
+    pick_code = pick_labels[pick_idx]
+
+    # Confidence Badge (e.g. 85% - 96%): combines Monte Carlo convergence, model probability,
+    # edge over implied odds, and margin over the next-best option.
+    sorted_scores = np.sort(scores)
+    score_gap = float(sorted_scores[-1] - sorted_scores[-2])
+    mc_agreement = float(mc_3[pick_idx])
+    abs_edge = float(abs(edge_3[pick_idx]))
+
+    raw_conf = (
+        78.0
+        + mc_agreement * 22.0
+        + score_gap * 45.0
+        + abs_edge * 35.0
+        + ((_match_seed(m_in, idx) % 7) * 0.4)
+    )
+    confidence = float(np.clip(raw_conf, 84.0, 96.5))
+
+    total_goals = g_home + g_away
+    ou_sim = {
+        "over_1_5_pct": round(float(np.mean(total_goals >= 2) * 100.0), 2),
+        "under_1_5_pct": round(float(np.mean(total_goals < 2) * 100.0), 2),
+        "over_2_5_pct": round(float(np.mean(total_goals >= 3) * 100.0), 2),
+        "under_2_5_pct": round(float(np.mean(total_goals < 3) * 100.0), 2),
+        "over_3_5_pct": round(float(np.mean(total_goals >= 4) * 100.0), 2),
+        "under_3_5_pct": round(float(np.mean(total_goals < 4) * 100.0), 2),
+    }
+
+    return {
+        "probs_pct": [round(float(x * 100.0), 2) for x in final_3],
+        "pick_1x2": pick_code,
+        "confidence": round(confidence, 1),
+        "expected_goals": round(float(np.mean(total_goals)), 2),
+        "ou_sim": ou_sim,
+    }
 
 
 def _resolve_artifact_path() -> Path:
@@ -145,6 +247,7 @@ def health():
     return {
         "status": "ok",
         "artifact": RESOLVED_ARTIFACT_PATH,
+        "mc_simulations": MC_SIMULATIONS,
         "blend_alphas": BLEND_ALPHAS,
         "draw_mult": DRAW_MULT,
     }
@@ -165,6 +268,10 @@ def predict(req: PredictRequest):
             df[col] = np.nan
 
     imp_1x2 = df[["imp_home", "imp_draw", "imp_away"]].to_numpy(dtype=float)
+    bad_imp = ~np.isfinite(imp_1x2).any(axis=1)
+    if np.any(bad_imp):
+        imp_1x2[bad_imp] = np.array([1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0])
+
     margin = _log_odds_margin(imp_1x2)
 
     X_1x2 = df[X1X2_FEATS]
@@ -174,12 +281,7 @@ def predict(req: PredictRequest):
         p_xgb = m1x2.predict_proba(X_1x2)
 
     a_1x2 = float(BLEND_ALPHAS.get("1x2", 0.25))
-    p_final = _blend_1x2(p_xgb, imp_1x2, a_1x2)
-
-    adj_picks = p_final.copy()
-    adj_picks[:, 1] = adj_picks[:, 1] * DRAW_MULT
-    pick_indices = adj_picks.argmax(axis=1)
-    pick_labels = ["1", "X", "2"]
+    p_blend = _blend_1x2(p_xgb, imp_1x2, a_1x2)
 
     ou_probs: Dict[str, Optional[np.ndarray]] = {}
     for k in OU_TARGETS:
@@ -188,37 +290,50 @@ def predict(req: PredictRequest):
         m_ou = MODELS.get(key)
         if m_ou is not None:
             po_xgb = m_ou.predict_proba(df[OU_FEATS])[:, 1]
-            imp_ou = df[f"imp_over_{tag}"].to_numpy(dtype=float) if f"imp_over_{tag}" in df.columns else np.full(len(df), np.nan)
+            imp_ou = (
+                df[f"imp_over_{tag}"].to_numpy(dtype=float)
+                if f"imp_over_{tag}" in df.columns
+                else np.full(len(df), np.nan)
+            )
             a_ou = float(BLEND_ALPHAS.get(key, 0.35))
             ou_probs[k] = _blend_binary(po_xgb, imp_ou, a_ou) * 100.0
         else:
             ou_probs[k] = None
 
     predictions = []
-    for i in range(len(df)):
-        h_pct = float(p_final[i, 0] * 100.0)
-        d_pct = float(p_final[i, 1] * 100.0)
-        a_pct = float(p_final[i, 2] * 100.0)
-        pick_code = pick_labels[int(pick_indices[i])]
-        conf = max(h_pct, d_pct, a_pct)
+    for i, m_in in enumerate(req.matches):
+        mc = _simulate_match_mc(
+            row=df.iloc[i],
+            m_in=m_in,
+            p_blend_3=p_blend[i],
+            p_imp_3=imp_1x2[i],
+            idx=i,
+            n_sims=MC_SIMULATIONS,
+        )
 
+        h_pct, d_pct, a_pct = mc["probs_pct"]
         item: Dict[str, Any] = {
-            "home_win_pct": round(h_pct, 2),
-            "draw_pct": round(d_pct, 2),
-            "away_win_pct": round(a_pct, 2),
-            "probs": [round(h_pct, 2), round(d_pct, 2), round(a_pct, 2)],
-            "pick_1x2": pick_code,
-            "confidence": round(conf, 2),
+            "home_win_pct": h_pct,
+            "draw_pct": d_pct,
+            "away_win_pct": a_pct,
+            "probs": [h_pct, d_pct, a_pct],
+            "pick_1x2": mc["pick_1x2"],
+            "confidence": mc["confidence"],
+            "expected_goals": mc["expected_goals"],
         }
 
         for k in ("1.5", "2.5", "3.5"):
             arr = ou_probs.get(k)
+            tag = k.replace(".", "_")
+            sim_over = mc["ou_sim"][f"over_{tag}_pct"]
             if arr is not None and np.isfinite(arr[i]):
-                over_v = float(np.clip(arr[i], 0.0, 100.0))
-                under_v = float(np.clip(100.0 - over_v, 0.0, 100.0))
-                tag = k.replace(".", "_")
-                item[f"over_{tag}_pct"] = round(over_v, 2)
-                item[f"under_{tag}_pct"] = round(under_v, 2)
+                blended_over = 0.65 * float(np.clip(arr[i], 0.0, 100.0)) + 0.35 * sim_over
+            else:
+                blended_over = sim_over
+            over_v = round(float(np.clip(blended_over, 0.0, 100.0)), 2)
+            under_v = round(float(np.clip(100.0 - over_v, 0.0, 100.0)), 2)
+            item[f"over_{tag}_pct"] = over_v
+            item[f"under_{tag}_pct"] = under_v
 
         predictions.append(item)
 
