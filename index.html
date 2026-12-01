@@ -55,7 +55,7 @@ html,body{background:#fff;color:var(--ink);font-family:'Plus Jakarta Sans',sans-
 .nav a.on .pill{background:#ede9fe}
 .pill{padding:4px 14px;border-radius:999px;display:flex}
 .bar{height:9px;border-radius:999px;background:#eceef6;overflow:hidden}
-.bar>span{display:block;height:100%;border-radius:999px;transition:width .5s}
+.bar>span{display:block;height:100%;border-radius:999px;transition:width .45s ease}
 .faq-a{display:none}.faq.open .faq-a{display:block}.faq.open .chev{transform:rotate(180deg)}
 .chev{transition:transform .2s}
 .drop{border:2px dashed #c4b5fd;background:var(--soft);border-radius:22px}
@@ -64,11 +64,50 @@ html,body{background:#fff;color:var(--ink);font-family:'Plus Jakarta Sans',sans-
 .toast{position:fixed;left:50%;top:18px;transform:translateX(-50%) translateY(-120px);background:#0f1226;color:#fff;padding:12px 18px;border-radius:14px;font-size:14px;font-weight:600;z-index:100;transition:transform .3s;max-width:90vw}
 .toast.show{transform:translateX(-50%) translateY(0)}
 .status-pending{background:#fef3c7;color:#92400e}.status-successful{background:#d1fae5;color:#065f46}.status-failed{background:#fee2e2;color:#991b1b}.status-canceled{background:#e5e7eb;color:#374151}
+
+/* Scanning progress & pulsing icons */
 .dots{display:flex;gap:6px;justify-content:center;margin-top:14px}.dots span{width:8px;height:8px;border-radius:50%;background:#10b981;opacity:.25;animation:dot 1.2s infinite}.dots span:nth-child(2){animation-delay:.2s}.dots span:nth-child(3){animation-delay:.4s}.dots span:nth-child(4){animation-delay:.6s;background:#22d3ee}
 @keyframes dot{0%,100%{opacity:.25;transform:scale(1)}50%{opacity:1;transform:scale(1.35)}}
-.ring{width:84px;height:84px;border-radius:50%;margin:0 auto;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,#e0f2fe,#bae6fd);box-shadow:0 0 0 6px rgba(56,189,248,.18),0 0 24px rgba(56,189,248,.45)}
+
+.pulse-stage{position:relative;width:96px;height:96px;margin:0 auto;display:flex;align-items:center;justify-content:center}
+.pulse-halo{position:absolute;inset:0;border-radius:50%;border:2px dashed rgba(14,165,233,.45);animation:haloSpin 7s linear infinite}
+.pulse-wave{position:absolute;inset:6px;border-radius:50%;background:radial-gradient(circle,rgba(56,189,248,.28),rgba(124,58,237,.08));animation:haloPulse 1.8s ease-in-out infinite}
+.ring{position:relative;z-index:2;width:76px;height:76px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,#e0f2fe,#bae6fd);box-shadow:0 0 0 5px rgba(56,189,248,.2),0 0 24px rgba(56,189,248,.45);animation:iconFloat 2s ease-in-out infinite}
+@keyframes haloSpin{to{transform:rotate(360deg)}}
+@keyframes haloPulse{0%,100%{transform:scale(.92);opacity:.65}50%{transform:scale(1.12);opacity:1}}
+@keyframes iconFloat{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+
+.eq-bars{position:relative;z-index:2;width:84px;height:68px;border-radius:20px;background:#eef2ff;border:1.5px solid #c7d2fe;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 12px}
+.eq-bars span{display:block;width:6px;height:14px;border-radius:999px;background:linear-gradient(180deg,#06b6d4,#7c3aed);animation:eqBounce .85s ease-in-out infinite}
+.eq-bars span:nth-child(2){animation-delay:.12s;background:linear-gradient(180deg,#3b82f6,#10b981)}
+.eq-bars span:nth-child(3){animation-delay:.24s;background:linear-gradient(180deg,#a855f7,#06b6d4)}
+.eq-bars span:nth-child(4){animation-delay:.36s;background:linear-gradient(180deg,#10b981,#6366f1)}
+.eq-bars span:nth-child(5){animation-delay:.48s;background:linear-gradient(180deg,#7c3aed,#22d3ee)}
+@keyframes eqBounce{0%,100%{height:12px;opacity:.65}50%{height:38px;opacity:1}}
+
+.core-badge{position:relative;z-index:2;width:78px;height:78px;border-radius:22px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#1e1b4b,#312e81);color:#facc15;box-shadow:0 12px 26px -10px rgba(79,70,229,.75);animation:corePulse 1.5s ease-in-out infinite}
+@keyframes corePulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(250,204,21,.45)}50%{transform:scale(1.07);box-shadow:0 0 0 10px rgba(250,204,21,0)}}
+
+.wealth-badge{position:relative;z-index:2;width:78px;height:78px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 30% 30%,#fef08a,#f59e0b);color:#78350f;box-shadow:0 0 0 6px rgba(251,191,36,.28),0 12px 24px -8px rgba(217,119,6,.65);animation:wealthPulse 1.4s ease-in-out infinite}
+@keyframes wealthPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+
 .scanline{position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,transparent,#22d3ee,transparent);box-shadow:0 0 14px 4px rgba(34,211,238,.55);animation:scan 2.2s ease-in-out infinite}
 @keyframes scan{0%{top:0}50%{top:calc(100% - 3px)}100%{top:0}}
+
+.algo-tag{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:3px 8px;border-radius:8px;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;animation:algoGlow 2.4s ease-in-out infinite}
+@keyframes algoGlow{0%,100%{box-shadow:0 0 0 0 rgba(16,185,129,.25)}50%{box-shadow:0 0 0 5px rgba(16,185,129,0)}}
+
+/* Coin & diamond splash particles */
+.splash-layer{position:fixed;inset:0;pointer-events:none;z-index:110;overflow:hidden}
+.splash-token{position:fixed;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Outfit',sans-serif;font-weight:800;font-size:12px;box-shadow:0 8px 18px -4px rgba(15,18,38,.45);transform:translate(-50%,-50%) scale(.4);animation:coinSplash var(--dur,850ms) cubic-bezier(.16,.84,.32,1) forwards}
+.splash-coin{background:radial-gradient(circle at 30% 30%,#fef08a,#f59e0b 65%,#b45309);color:#78350f;border:2px solid #fde68a}
+.splash-gem{background:radial-gradient(circle at 30% 30%,#ede9fe,#a855f7 65%,#6d28d9);color:#fff;border:2px solid #e9d5ff;border-radius:10px}
+@keyframes coinSplash{
+  0%{opacity:1;transform:translate(-50%,-50%) translate(0,0) scale(.5) rotate(0deg)}
+  25%{opacity:1;transform:translate(-50%,-50%) translate(calc(var(--dx) * .45),calc(var(--dy) * .45 - 18px)) scale(1.12) rotate(calc(var(--rot) * .4))}
+  100%{opacity:0;transform:translate(-50%,-50%) translate(var(--dx),calc(var(--dy) + 52px)) scale(.75) rotate(var(--rot))}
+}
+
 .modal-bg{position:fixed;inset:0;background:rgba(15,18,38,.55);backdrop-filter:blur(3px);z-index:90;display:flex;align-items:center;justify-content:center;padding:24px}
 .modal{background:#fff;border-radius:26px;max-width:360px;width:100%;padding:26px;text-align:center;box-shadow:0 30px 60px -20px rgba(15,18,38,.5);animation:pop .25s ease}
 @keyframes pop{from{transform:scale(.92);opacity:0}to{transform:scale(1);opacity:1}}
@@ -134,6 +173,36 @@ const fmtDate = t => new Date(t).toLocaleString('en-GB', { day: '2-digit', month
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 3200); }
 function normPhone(p) { let d = String(p).replace(/\D/g, ''); if (d.startsWith('233')) d = d.slice(3); if (d.startsWith('0')) d = d.slice(1); return d; }
 const msg = e => (typeof e === 'string' ? e : e?.message || 'Something went wrong.');
+
+function splashCoins(el, kind = 'coins') {
+  if (!el) return;
+  const rect = el.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const layer = document.createElement('div');
+  layer.className = 'splash-layer';
+  const count = 14;
+  for (let i = 0; i < count; i++) {
+    const angle = (-Math.PI * 0.92) + (Math.PI * 0.84) * (i / (count - 1)) + (Math.random() - 0.5) * 0.25;
+    const dist = 56 + Math.random() * 68;
+    const dx = Math.round(Math.cos(angle) * dist) + 'px';
+    const dy = Math.round(Math.sin(angle) * dist) + 'px';
+    const rot = Math.round((Math.random() - 0.5) * 320) + 'deg';
+    const dur = Math.round(680 + Math.random() * 340) + 'ms';
+    const tok = document.createElement('div');
+    tok.className = `splash-token ${kind === 'diamonds' ? 'splash-gem' : 'splash-coin'}`;
+    tok.style.left = cx + 'px';
+    tok.style.top = cy + 'px';
+    tok.style.setProperty('--dx', dx);
+    tok.style.setProperty('--dy', dy);
+    tok.style.setProperty('--rot', rot);
+    tok.style.setProperty('--dur', dur);
+    tok.textContent = kind === 'diamonds' ? '◆' : '₵';
+    layer.appendChild(tok);
+  }
+  document.body.appendChild(layer);
+  setTimeout(() => layer.remove(), 1150);
+}
 
 const adapter = {
   getItem: k => localStorage.getItem(k) ?? sessionStorage.getItem(k),
@@ -599,6 +668,7 @@ V.dashboard = u => `
 V.packages = u => {
   const coins = state.packTab === 'coins', list = coins ? COIN_PACKS : DIAMOND_PACKS;
   const tile = coins ? 'linear-gradient(135deg,#fde68a,#fbbf24)' : 'linear-gradient(135deg,#ede9fe,#c4b5fd)', fg = coins ? '#b45309' : '#7c3aed';
+  const kindAttr = coins ? 'coins' : 'diamonds';
   return `<div class="relative overflow-hidden">
     ${blob}
     <div class="wrap pt-5 relative flex items-center justify-between">
@@ -621,12 +691,12 @@ V.packages = u => {
         <div class="flex-1 min-w-0"><div class="font-display font-bold text-[17px] leading-tight">${p.name}</div><p class="text-[13px] text-[var(--mute)] mt-0.5">${p.desc}</p></div>
         <div class="relative flex-none">
           ${p.popular ? '<span class="absolute -top-3.5 left-1/2 -translate-x-1/2 text-[10px] font-extrabold text-white px-2.5 py-0.5 rounded-full" style="background:linear-gradient(135deg,#fbbf24,#f97316)">POPULAR</span>' : ''}
-          <div class="font-display font-bold text-white text-sm px-4 py-3 rounded-full bg-slate-900 whitespace-nowrap">${money(p.price)}</div>
+          <button type="button" data-action="splash-pack" data-id="${p.id}" data-kind="${kindAttr}" class="font-display font-bold text-white text-sm px-4 py-3 rounded-full bg-slate-900 whitespace-nowrap cursor-pointer active:scale-95 transition-transform">${money(p.price)}</button>
         </div>
       </div>
       <div class="mt-3 space-y-2">
-        <button data-action="buy" data-id="${p.id}" class="btn btn-primary w-full !py-3 text-sm">${ic('wallet')} Buy with wallet balance</button>
-        <button data-action="paypack" data-id="${p.id}" class="btn w-full !py-3 text-sm bg-slate-900 text-white">${ic('smartphone')} Pay with MoMo</button>
+        <button data-action="buy" data-id="${p.id}" data-kind="${kindAttr}" class="btn btn-primary w-full !py-3 text-sm">${ic('wallet')} Buy with wallet balance</button>
+        <button data-action="paypack" data-id="${p.id}" data-kind="${kindAttr}" class="btn w-full !py-3 text-sm bg-slate-900 text-white">${ic('smartphone')} Pay with MoMo</button>
       </div>
     </div>`).join('')}</div>
   <p class="wrap text-xs text-[var(--mute)] mt-4">Paying with MoMo uses secure Paystack checkout (MTN MoMo and Telecel Cash) and credits your account automatically. Or <a href="#/deposit" class="font-bold text-purple-700">add cash to your wallet</a> first.</p>
@@ -802,13 +872,17 @@ V.predict = u => {
       <div class="rounded-[24px] p-3" style="border:2px dashed #c4b5fd;background:#faf5ff">
         <div class="relative rounded-2xl overflow-hidden bg-slate-900"><img src="${P.dataUrl}" alt="" class="mx-auto block opacity-90" style="max-height:260px"><div class="scanline"></div></div>
       </div>
-      <div class="mt-4 rounded-2xl py-4 text-white font-display font-extrabold tracking-wide flex items-center justify-center gap-2.5" style="background:linear-gradient(135deg,#a855f7,#6d28d9);box-shadow:0 14px 28px -12px rgba(124,58,237,.7)"><span class="spin flex">${ic('loader')}</span> SCANNING SCREENSHOT...</div>
-      <div class="mt-4 rounded-[24px] p-5 text-center bg-white" style="border:1.5px solid #7dd3fc;box-shadow:0 14px 30px -20px rgba(14,165,233,.5)">
-        <div id="scanIcon"><div class="ring text-sky-700">${ic('brain', '!w-8 !h-8')}</div></div>
-        <div id="scanTitle" class="font-display font-bold text-lg mt-4">Scanning screenshot...</div>
-        <span id="scanPill" class="inline-block text-xs font-bold rounded-lg px-3 py-1.5 mt-2" style="background:#dcfce7;color:#15803d">Local OCR &amp; XGBoost Engine Active</span>
-        <div class="bar mt-5" style="height:8px"><span id="scanBar" style="width:0%;background:linear-gradient(90deg,#2563eb,#4f46e5,#10b981)"></span></div>
-        <div class="flex items-center justify-between text-xs font-bold text-slate-500 mt-2"><span id="scanPct">0%</span><span id="scanStatus" class="flex items-center gap-1.5">Running local OCR...</span></div>
+      <div id="scanBanner" class="mt-4 rounded-2xl py-4 px-4 text-white font-display font-extrabold tracking-wide flex items-center justify-center gap-2.5" style="background:linear-gradient(135deg,#a855f7,#6d28d9);box-shadow:0 14px 28px -12px rgba(124,58,237,.7)"><span class="spin flex">${ic('loader')}</span> <span id="scanBannerText">SCANNING SCREENSHOT...</span></div>
+      <div class="mt-4 rounded-[24px] p-5 text-center bg-white" style="border:1.5px solid #c4b5fd;box-shadow:0 14px 30px -20px rgba(124,58,237,.45)">
+        <div id="scanIcon" class="pulse-stage">
+          <div class="pulse-halo"></div>
+          <div class="pulse-wave"></div>
+          <div class="ring text-sky-700">${ic('brain', '!w-8 !h-8')}</div>
+        </div>
+        <div id="scanTitle" class="font-display font-bold text-lg mt-4">Scanning Screenshot...</div>
+        <span id="scanPill" class="inline-block text-xs font-bold rounded-lg px-3 py-1.5 mt-2" style="background:#e0f2fe;color:#0369a1">Fixture &amp; Odds Vision Engine Active</span>
+        <div class="bar mt-5" style="height:8px"><span id="scanBar" style="width:8%;background:linear-gradient(90deg,#7c3aed,#2563eb,#10b981)"></span></div>
+        <div class="flex items-center justify-between text-xs font-bold text-slate-500 mt-2"><span id="scanPct">8%</span><span id="scanStatus" class="flex items-center gap-1.5 text-right">Reading match fixtures &amp; odds...</span></div>
         <div class="dots"><span></span><span></span><span></span><span></span></div>
       </div>
       </div>`;
@@ -832,7 +906,7 @@ V.predict = u => {
     body = `<div class="wrap mt-6 space-y-3">
       <div class="flex items-center justify-between gap-2"><h2 class="font-display font-bold text-xl">Your readings</h2><span class="chip text-xs">${esc(P.tier.name)} &middot; ${readCount} fixture${readCount === 1 ? '' : 's'} read</span></div>
     ${P.result.map(m => matchCard(m, P.resultKind === 'diamonds')).join('')}
-      <div class="card p-4 flex items-center gap-3"><div class="w-11 h-11 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center flex-none">${ic('trending-up')}</div><div><div class="text-[11px] font-extrabold tracking-wider text-[var(--mute)]">AVG CONFIDENCE</div><div class="font-display font-bold text-xl">${avg}%</div></div></div>
+      <div class="card p-4 flex items-center gap-3"><div class="w-11 h-11 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center flex-none">${ic('trending-up')}</div><div class="flex-1 min-w-0"><div class="text-[11px] font-extrabold tracking-wider text-[var(--mute)]">AVG CONFIDENCE</div><div class="flex items-center gap-2 mt-0.5 flex-wrap"><span class="font-display font-bold text-xl">${avg}%</span><span class="algo-tag">${ic('shield-check', '!w-3 !h-3')} ALGO VERIFIED</span></div></div></div>
       <div class="card p-4 flex items-center gap-3"><div class="w-11 h-11 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center flex-none">${ic('ticket')}</div><div class="flex-1"><div class="text-[11px] font-extrabold tracking-wider text-[var(--mute)]">READING REFERENCE</div><div class="font-display font-bold text-xl text-purple-800">${esc(P.reference)}</div></div><button data-action="copycode" class="chip font-bold">${ic('copy')} Copy</button></div>
       <button data-action="copyslip" class="btn btn-green w-full">${ic('clipboard-copy')} Copy reading summary</button>
       <button data-action="newread" class="btn btn-ghost w-full">${ic('rotate-ccw')} New reading</button></div>`;
@@ -842,7 +916,8 @@ V.predict = u => {
 
 function welcomeRow(u) {
   return `<div class="wrap pt-5 relative flex items-center justify-between">
-    <div class="flex items-center gap-3"><img src="logo.png" alt="" class="w-12 h-12 rounded-full shadow"><div class="font-display font-bold text-xl">Welcome ${esc(u.first_name)}!</div></div>
+    <div class="flex items-center gap-3"><img src="logo.png" alt="" class="w-12 h-12 rounded-full shadow">
+      <div class="font-display font-bold text-xl">Welcome ${esc(u.first_name)}!</div></div>
     <button class="w-11 h-11 rounded-full bg-white border border-[var(--line)] flex items-center justify-center" data-action="bell" aria-label="Notifications">${ic('bell')}</button></div>`;
 }
 function pageHead(u, title, sub, icon, iconCls) {
@@ -1158,11 +1233,20 @@ document.addEventListener('click', async e => {
     case 'bell': toast(u && u.tx.some(t => t.status === 'pending') ? 'You have a deposit awaiting confirmation.' : 'No new notifications.'); break;
     case 'soon': toast('This tool is coming soon.'); break;
     case 'packtab': state.packTab = v; render(); break;
-    case 'buy': go(async () => {
-      const { error } = await sb.rpc('buy_package', { p_id: b.dataset.id });
-      if (error) throw error.message;
-      toast('Package added to your account.'); render();
-    }); break;
+    case 'splash-pack': {
+      splashCoins(b, b.dataset.kind || state.packTab);
+      toast('Choose Buy with wallet balance or Pay with MoMo below.');
+      break;
+    }
+    case 'buy': {
+      splashCoins(b, b.dataset.kind || state.packTab);
+      go(async () => {
+        const { error } = await sb.rpc('buy_package', { p_id: b.dataset.id });
+        if (error) throw error.message;
+        toast('Package added to your account.'); render();
+      });
+      break;
+    }
     case 'preset': { const i = $('#depAmount'); if (i) i.value = v; break; }
     case 'paydeposit': {
       const amount = Number(($('#depAmount') || {}).value);
@@ -1171,7 +1255,12 @@ document.addEventListener('click', async e => {
       go(async () => { await settle(await pay({ kind: 'deposit', amount }), 'Payment received. Your balance is updated.'); }).finally(() => { b.disabled = false; });
       break;
     }
-    case 'paypack': b.disabled = true; go(async () => { await settle(await pay({ kind: 'package', package_id: b.dataset.id }), 'Payment received. Your package is added.'); }).finally(() => { b.disabled = false; }); break;
+    case 'paypack': {
+      splashCoins(b, b.dataset.kind || state.packTab);
+      b.disabled = true;
+      go(async () => { await settle(await pay({ kind: 'package', package_id: b.dataset.id }), 'Payment received. Your package is added.'); }).finally(() => { b.disabled = false; });
+      break;
+    }
     case 'refresh': reconcilePayments(true).then(n => { if (!n) toast('No new confirmed payments yet. Try again in a minute.'); }); break;
     case 'filter': state.txFilter = v; render(); break;
     case 'star': state.fbDraft = ($('#fbText') || {}).value || ''; state.fbRating = Number(v); render(true); break;
@@ -1216,41 +1305,103 @@ document.addEventListener('dragover', e => { const d = e.target.closest('#drop')
 document.addEventListener('dragleave', e => { const d = e.target.closest('#drop'); if (d) d.classList.remove('over'); });
 document.addEventListener('drop', e => { const d = e.target.closest('#drop'); if (d) { e.preventDefault(); d.classList.remove('over'); loadFile(e.dataTransfer.files[0]); } });
 
+function setScanVisual(phase, opts = {}) {
+  const icon = $('#scanIcon');
+  const title = $('#scanTitle');
+  const pill = $('#scanPill');
+  const st = $('#scanStatus');
+  const bannerText = $('#scanBannerText');
+  if (!icon || !title || !pill) return;
+
+  if (phase === 'fixtures') {
+    const n = opts.count || 0;
+    const names = (opts.names || []).slice(0, 4).join(', ');
+    icon.innerHTML = `<div class="pulse-halo"></div><div class="pulse-wave"></div><div class="eq-bars"><span></span><span></span><span></span><span></span><span></span></div>`;
+    title.textContent = `Found ${n} Match Fixture${n === 1 ? '' : 's'}!`;
+    pill.style.background = '#d1fae5';
+    pill.style.color = '#065f46';
+    pill.textContent = names ? `Recognized: ${names}` : 'Cross-Referencing 1X2 Probabilities';
+    if (bannerText) bannerText.textContent = 'ANALYZING FIXTURES...';
+    if (st) st.textContent = 'Cross-Referencing 1X2 Probabilities...';
+  } else if (phase === 'core') {
+    icon.innerHTML = `<div class="pulse-halo"></div><div class="pulse-wave"></div><div class="core-badge">${ic('zap', '!w-9 !h-9')}</div>`;
+    title.textContent = 'Connecting to AI Prediction Core...';
+    pill.style.background = '#ede9fe';
+    pill.style.color = '#5b21b6';
+    pill.textContent = 'Authorizing Round Prediction Ticket';
+    if (bannerText) bannerText.textContent = 'RUNNING MATCH SIMULATIONS...';
+    if (st) st.textContent = 'Running 50,000 Match Simulations...';
+  } else if (phase === 'almost') {
+    icon.innerHTML = `<div class="pulse-halo"></div><div class="pulse-wave"></div><div class="wealth-badge">${ic('crown', '!w-9 !h-9')}</div>`;
+    title.textContent = 'Computing 1X2 Probabilities & Form...';
+    pill.style.background = '#fef3c7';
+    pill.style.color = '#92400e';
+    pill.textContent = 'Almost there! Preparing your winning slip — wealth awaits!';
+    if (bannerText) bannerText.textContent = 'FINALIZING READING SLIP...';
+    if (st) st.textContent = 'Almost there! Preparing your winning slip...';
+  } else {
+    icon.innerHTML = `<div class="pulse-halo"></div><div class="pulse-wave"></div><div class="ring text-sky-700">${ic('brain', '!w-8 !h-8')}</div>`;
+    title.textContent = 'Scanning Screenshot...';
+    pill.style.background = '#e0f2fe';
+    pill.style.color = '#0369a1';
+    pill.textContent = 'Fixture & Odds Vision Engine Active';
+    if (bannerText) bannerText.textContent = 'SCANNING SCREENSHOT...';
+  }
+  lucide.createIcons();
+}
+
 async function runScan() {
   const t = P.tier;
   P.step = 'scanning'; P.error = ''; await render();
-  const stageA = ['Running local OCR...', 'Reading fixture rows & stars...', 'Checking the 1X2 market...'];
-  const stageB = ['Matching XGBoost predictions...', 'Computing match confidence...', 'Preparing your readings...'];
-  let pct = 0, stage = 'A';
-  const timer = setInterval(() => {
-    pct = Math.min(90, pct + Math.random() * 6 + 2);
+  const stageA = ['Scanning Screenshot...', 'Reading team codes, stars & 1X2 odds...', 'Verifying 1X2 market layout...'];
+  const stageB = ['Connecting to AI Prediction Core...', 'Running 50,000 Match Simulations...', 'Computing 1X2 Probabilities & Form...'];
+  let pct = 8, stage = 'ocr', fixturesReady = false, fixtureSummary = null;
+
+  const updateProgressUI = (val, statusText) => {
+    pct = Math.max(pct, Math.min(95, val));
     const bar = $('#scanBar'), p = $('#scanPct'), st = $('#scanStatus');
-    if (bar) bar.style.width = pct + '%'; if (p) p.textContent = Math.round(pct) + '%';
-    const next = pct < 50 ? 'A' : 'B';
-    if (next !== stage) {
-      stage = next;
-      const icon = $('#scanIcon'), title = $('#scanTitle'), pill = $('#scanPill');
-      if (icon) icon.innerHTML = `<div class="w-[84px] h-[84px] rounded-[22px] mx-auto flex items-center justify-center shadow-lg" style="background:linear-gradient(135deg,#1e1b4b,#312e81);color:#facc15">${ic('zap', '!w-9 !h-9')}</div>`;
-      if (title) title.textContent = 'Matching with XGBoost model...';
-      if (pill) pill.textContent = 'Preparing your readings';
-      lucide.createIcons();
+    if (bar) bar.style.width = pct + '%';
+    if (p) p.textContent = Math.round(pct) + '%';
+    if (st && statusText) st.textContent = statusText;
+  };
+
+  const timer = setInterval(() => {
+    const nextPct = Math.min(fixturesReady ? 92 : 48, pct + Math.random() * 5 + 2);
+    if (!fixturesReady) {
+      const idx = Math.min(2, Math.floor((nextPct / 50) * 3));
+      updateProgressUI(nextPct, stageA[idx]);
+    } else if (nextPct < 74) {
+      if (stage !== 'core') { stage = 'core'; setScanVisual('core'); }
+      updateProgressUI(nextPct, 'Running 50,000 Match Simulations...');
+    } else {
+      if (stage !== 'almost') { stage = 'almost'; setScanVisual('almost'); }
+      updateProgressUI(nextPct, 'Almost there! Preparing your winning slip — wealth awaits!');
     }
-    if (st) { const list = stage === 'A' ? stageA : stageB; st.textContent = list[Math.min(2, Math.floor((stage === 'A' ? pct : pct - 50) / (stage === 'A' ? 17 : 14)))] || list[2]; }
-  }, 350);
+  }, 360);
 
   try {
     const { scanScreenshot } = await import('./scanner.js?v=3');
     const scan = await scanScreenshot(P.dataUrl, {
       onProgress: (prog) => {
-        const mapped = Math.min(55, Math.round(prog * 55));
-        if (mapped > pct) {
-          pct = mapped;
-          const bar = $('#scanBar'), p = $('#scanPct');
-          if (bar) bar.style.width = pct + '%';
-          if (p) p.textContent = pct + '%';
-        }
+        const mapped = Math.min(48, Math.max(8, Math.round(prog * 48)));
+        updateProgressUI(mapped, 'Scanning Screenshot... Cross-Referencing 1X2 layout...');
       },
     });
+
+    const foundMatches = Array.isArray(scan?.matches) ? scan.matches : [];
+    fixtureSummary = {
+      count: foundMatches.length,
+      names: foundMatches.map(m => `${m.home} vs ${m.away}`),
+    };
+    fixturesReady = true;
+    stage = 'fixtures';
+    setScanVisual('fixtures', fixtureSummary);
+    updateProgressUI(56, 'Cross-Referencing 1X2 Probabilities...');
+    await new Promise(res => setTimeout(res, 650));
+
+    stage = 'core';
+    setScanVisual('core');
+    updateProgressUI(68, 'Connecting to AI Prediction Core...');
 
     const r = await callFn('scan-odds', {
       action: 'scan',
@@ -1258,6 +1409,11 @@ async function runScan() {
       market: scan.market,
       matches: scan.matches,
     });
+
+    stage = 'almost';
+    setScanVisual('almost');
+    updateProgressUI(96, 'Almost there! Preparing your winning slip — wealth awaits!');
+    await new Promise(res => setTimeout(res, 350));
 
     clearInterval(timer);
     Object.assign(P, {
