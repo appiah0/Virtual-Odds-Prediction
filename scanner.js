@@ -1,4 +1,4 @@
-// scanner.js v2 — Two-pass Tesseract OCR + margin checksum + star rating reader.
+// scanner.js v2.1 — Two-pass Tesseract OCR + margin checksum + star rating reader + diagnostics
 import { createWorker } from 'https://esm.sh/tesseract.js@5.1.1';
 
 export const CFG = {
@@ -37,8 +37,13 @@ const freeCanvas = (c) => {
 
 async function toImageSource(input) {
   if (!input) throw new Error('No screenshot image selected.');
-  // Unwrap if an object like { file } or { blob } was passed
-  if (typeof input === 'object' && !(input instanceof Blob) && !(input instanceof HTMLCanvasElement) && !(input instanceof HTMLImageElement) && !(input instanceof ImageBitmap)) {
+  if (
+    typeof input === 'object' &&
+    !(input instanceof Blob) &&
+    !(input instanceof HTMLCanvasElement) &&
+    !(input instanceof HTMLImageElement) &&
+    !(input instanceof ImageBitmap)
+  ) {
     if (input.file) input = input.file;
     else if (input.blob) input = input.blob;
     else if (input.files && input.files[0]) input = input.files[0];
@@ -71,7 +76,6 @@ async function loadCanvas(file) {
   if (bmp.close) bmp.close();
   return c;
 }
-
 
 function inkify(img) {
   const d = img.data;
@@ -141,7 +145,7 @@ async function readCrops(worker, color, boxes, kind) {
     tmp.width = w * S;
     tmp.height = h * S;
     const tctx = tmp.getContext('2d', { willReadFrequently: true });
-    tctx.imageSmoothingEnabled = true;
+    tctx.imageSmoothingEnabled = false;
     tctx.drawImage(color, x0, y0, w, h, 0, 0, w * S, h * S);
     tctx.putImageData(inkify(tctx.getImageData(0, 0, tmp.width, tmp.height)), 0, 0);
     const c = document.createElement('canvas');
@@ -251,7 +255,7 @@ function parseLayout(words, color) {
     .map((k) => ({ ...k, v: parseFloat(k.t.replace(',', '.')) }))
     .filter((k) => k.v > 1 && k.v < 100)
     .sort((a, b) => a.cy - b.cy);
-  const tol = Math.max(6, median(odds.map((k) => k.h)) * 0.6);
+  const tol = Math.max(6, median(odds.map((k) => k.h)) * 0.65);
   const clusters = [];
   for (const k of odds) {
     const c = clusters[clusters.length - 1];
@@ -271,15 +275,16 @@ function parseLayout(words, color) {
   const rowH = diffs.length ? median(diffs) : W * 0.15;
 
   const heads = words
-    .filter((k) => k.x0 < W * 0.15 && k.cy > tab.y && LEAGUE_WORDS[k.t.toLowerCase()])
+    .filter((k) => k.x0 < W * 0.25 && k.cy > tab.y && LEAGUE_WORDS[k.t.toLowerCase()])
     .map((k) => ({ cy: k.cy, name: LEAGUE_WORDS[k.t.toLowerCase()] }))
     .sort((a, b) => a.cy - b.cy);
 
   const out = [];
+  const droppedRows = [];
   for (const row of rows) {
     const firstX = row.items[0].x0;
     const inBand = words.filter(
-      (k) => k.cy >= row.cy - rowH * 0.4 && k.cy <= row.cy + rowH * 0.15 && k.x1 < firstX - 4
+      (k) => k.cy >= row.cy - rowH * 0.45 && k.cy <= row.cy + rowH * 0.2 && k.x1 < firstX - 2
     );
     const vs = inBand.find((k) => k.t.toLowerCase() === 'vs');
     const codes = inBand
@@ -293,9 +298,16 @@ function parseLayout(words, color) {
       hc = codes[0];
       ac = codes[codes.length - 1];
     }
-    if (!hc || !ac) continue;
+    if (!hc || !ac) {
+      droppedRows.push({
+        cy: Math.round(row.cy),
+        odds: row.items.map((k) => k.v),
+        inBandWords: inBand.map((k) => k.t),
+      });
+      continue;
+    }
 
-    let league = null;
+    let league = heads.length ? heads[0].name : null;
     for (const hd of heads) if (hd.cy < row.cy) league = hd.name;
 
     const midX = vs ? vs.cx : (hc.x1 + ac.x0) / 2;
@@ -316,10 +328,11 @@ function parseLayout(words, color) {
     });
   }
   if (!out.length) throw new Error('Found odds but could not read team codes. Try a clearer screenshot.');
-  return { market: tab.selected ? '1X2' : null, rows: out, rowsFound: rows.length };
+  return { market: tab.selected ? '1X2' : null, rows: out, rowsFound: rows.length, droppedRows };
 }
 
 const cleanCode = (s) => String(s || '').toUpperCase().replace(/[^A-Z]/g, '');
+const hasTripleChar = (s) => /(.)\1\1/.test(s);
 const oddsNum = (s) => {
   const t = String(s || '').replace(',', '.');
   if (!/^\d{1,2}\.\d{2}$/.test(t)) return null;
@@ -342,7 +355,17 @@ function pickOdds(cands, M) {
   return { odds: best, dev: bestDev };
 }
 
-export async function scanScreenshot(file, { onProgress, debug = false } = {}) {
+function chooseCode(secondRaw, firstRaw) {
+  const s2 = cleanCode(secondRaw);
+  const s1 = cleanCode(firstRaw);
+  const s2Good = s2.length >= 3 && s2.length <= 4 && !hasTripleChar(s2);
+  const s1Good = s1.length >= 3 && s1.length <= 4 && !hasTripleChar(s1);
+  if (s2Good) return { code: s2, source: 'pass2', p1: s1, p2: s2 };
+  if (s1Good) return { code: s1, source: 'pass1_fallback', p1: s1, p2: s2 };
+  return { code: s2 || s1, source: 'raw_fallback', p1: s1, p2: s2 };
+}
+
+export async function scanScreenshot(file, { onProgress, debug = false, log = true } = {}) {
   let color = null,
     ocr = null,
     worker = null;
@@ -373,17 +396,19 @@ export async function scanScreenshot(file, { onProgress, debug = false } = {}) {
 
     const warnings = [];
     const matches = [];
+    const rowLogs = [];
     const seen = new Set();
-    rows.forEach((r, i) => {
-      const pick = (second, first) => {
-        const s = cleanCode(second);
-        return s.length >= 3 && s.length <= 4 ? s : cleanCode(first);
-      };
-      const home = pick(codeReads[2 * i], r.hc.t);
-      const away = pick(codeReads[2 * i + 1], r.ac.t);
 
+    rows.forEach((r, i) => {
+      const hPick = chooseCode(codeReads[2 * i], r.hc.t);
+      const aPick = chooseCode(codeReads[2 * i + 1], r.ac.t);
+      const home = hPick.code;
+      const away = aPick.code;
+
+      const p1Odds = r.items.map((k) => k.v);
+      const p2Odds = [0, 1, 2].map((j) => oddsNum(oddsReads[3 * i + j]));
       const cands = r.items.map((k, j) => {
-        const second = oddsNum(oddsReads[3 * i + j]);
+        const second = p2Odds[j];
         return [...new Set([second, k.v].filter((v) => v !== null))];
       });
       const { odds, dev } = pickOdds(cands, M);
@@ -391,7 +416,25 @@ export async function scanScreenshot(file, { onProgress, debug = false } = {}) {
       if (!oddsOk) warnings.push(`${home} vs ${away}: odds failed the margin check, row skipped`);
 
       const key = `${r.league}|${home}|${away}`;
-      if (!home || !away || home === away || seen.has(key)) return;
+      const skippedDupOrInvalid = !home || !away || home === away || seen.has(key);
+
+      rowLogs.push({
+        row: i + 1,
+        league: r.league,
+        home,
+        away,
+        homeSrc: `${hPick.source}(p1:${hPick.p1},p2:${hPick.p2})`,
+        awaySrc: `${aPick.source}(p1:${aPick.p1},p2:${aPick.p2})`,
+        stars: `${r.hs}/${r.as}`,
+        p1Odds,
+        p2Odds,
+        pickedOdds: odds,
+        dev: Number(dev.toFixed(4)),
+        oddsOk,
+        skipped: skippedDupOrInvalid,
+      });
+
+      if (skippedDupOrInvalid) return;
       seen.add(key);
       matches.push({
         league: r.league,
@@ -404,6 +447,17 @@ export async function scanScreenshot(file, { onProgress, debug = false } = {}) {
         over_under: null,
       });
     });
+
+    if (log) {
+      console.group('[VOP OCR Diagnostics]');
+      console.log('Canvas size:', color.width, 'x', color.height, 'Market:', layout.market);
+      console.log('Median margin M:', M == null ? null : Number(M.toFixed(4)), 'Tol:', CFG.ODDS_TOL);
+      console.table(rowLogs);
+      if (layout.droppedRows?.length) console.log('Dropped rows in parseLayout:', layout.droppedRows);
+      if (warnings.length) console.log('Warnings:', warnings);
+      console.groupEnd();
+    }
+
     if (!matches.length) throw new Error('Could not read any fixtures. Try a clearer screenshot.');
 
     const res = {
@@ -412,6 +466,13 @@ export async function scanScreenshot(file, { onProgress, debug = false } = {}) {
       rows_found: layout.rowsFound,
       rows_ok: matches.length,
       warnings,
+      diag: {
+        width: color.width,
+        height: color.height,
+        medianMargin: M,
+        rows: rowLogs,
+        droppedRows: layout.droppedRows || [],
+      },
     };
 
     if (debug) {
