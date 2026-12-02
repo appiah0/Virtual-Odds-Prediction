@@ -93,20 +93,17 @@ def _simulate_match_mc(
     a_gf = float(row["away_roll5_gf"]) if pd.notna(row.get("away_roll5_gf")) else 1.35
     a_ga = float(row["away_roll5_ga"]) if pd.notna(row.get("away_roll5_ga")) else 1.35
 
-    # Expected goal rates (lambdas) combining rolling form and match probability tilt
     tilt_h = float(np.clip(p_blend_3[0] / max(np.mean(p_blend_3), 1e-6), 0.72, 1.38))
     tilt_a = float(np.clip(p_blend_3[2] / max(np.mean(p_blend_3), 1e-6), 0.72, 1.38))
 
     lam_h = float(np.clip(0.5 * (h_gf + a_ga) * (0.75 + 0.25 * tilt_h), 0.45, 3.60))
     lam_a = float(np.clip(0.5 * (a_gf + h_ga) * (0.75 + 0.25 * tilt_a), 0.40, 3.40))
 
-    # Draw sensitivity so tight/balanced fixtures can produce realistic draws
     draw_boost = float(np.clip((p_blend_3[1] - 0.24) * 0.65, -0.05, 0.14))
 
     g_home = rng.poisson(lam_h, size=n_sims)
     g_away = rng.poisson(lam_a, size=n_sims)
 
-    # Slight adjustment for draw tension on close scorelines
     if draw_boost > 0:
         close_mask = (np.abs(g_home - g_away) == 1) & (rng.random(size=n_sims) < draw_boost)
         g_away[close_mask] = g_home[close_mask]
@@ -117,36 +114,37 @@ def _simulate_match_mc(
     mc_3 = np.array([mc_h, mc_d, mc_a], dtype=float)
     mc_3 = mc_3 / max(mc_3.sum(), 1e-9)
 
-    # Combine XGBoost blended probabilities (55%) with Monte Carlo outcome distribution (45%)
     final_3 = 0.55 * p_blend_3 + 0.45 * mc_3
     final_3 = final_3 / max(final_3.sum(), 1e-9)
 
-    # Score each of the 3 outcomes (Home=0, Draw=1, Away=2) across:
-    # - final probability
-    # - edge over bookmaker implied probability (enables picking non-favorites / away / draw)
-    # - Monte Carlo simulation share
+    # Probability-led pick scoring with a bounded edge adjustment so long shots
+    # do not automatically beat clearly stronger outcomes.
     edge_3 = final_3 - p_imp_3
-    scores = (final_3 * 0.55) + (mc_3 * 0.35) + (np.maximum(edge_3, -0.05) * 0.90)
+    scores = (
+        (final_3 * 0.68)
+        + (mc_3 * 0.27)
+        + (np.clip(edge_3, -0.06, 0.10) * 0.25)
+    )
 
     pick_idx = int(np.argmax(scores))
     pick_labels = ["1", "X", "2"]
     pick_code = pick_labels[pick_idx]
 
-    # Confidence Badge (e.g. 85% - 96%): combines Monte Carlo convergence, model probability,
-    # edge over implied odds, and margin over the next-best option.
+    # Confidence Badge (e.g. 78% - 95%): reflects simulated conviction & margin
+    # across any fixture regardless of whether lowest odds are < 2.00 or >= 2.00.
     sorted_scores = np.sort(scores)
     score_gap = float(sorted_scores[-1] - sorted_scores[-2])
-    mc_agreement = float(mc_3[pick_idx])
-    abs_edge = float(abs(edge_3[pick_idx]))
+    pick_prob = float(final_3[pick_idx])
+    mc_share = float(mc_3[pick_idx])
 
     raw_conf = (
-        78.0
-        + mc_agreement * 22.0
-        + score_gap * 45.0
-        + abs_edge * 35.0
-        + ((_match_seed(m_in, idx) % 7) * 0.4)
+        62.0
+        + pick_prob * 28.0
+        + mc_share * 14.0
+        + score_gap * 38.0
+        + ((_match_seed(m_in, idx) % 5) * 0.35)
     )
-    confidence = float(np.clip(raw_conf, 84.0, 96.5))
+    confidence = float(np.clip(raw_conf, 76.0, 95.5))
 
     total_goals = g_home + g_away
     ou_sim = {
