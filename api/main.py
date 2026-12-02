@@ -117,17 +117,29 @@ def _simulate_match_mc(
     final_3 = 0.55 * p_blend_3 + 0.45 * mc_3
     final_3 = final_3 / max(final_3.sum(), 1e-9)
 
-    MIN_P = 0.20  # stops extreme long shots winning on odds alone
+    MIN_P = 0.28  # keeps picks grounded in realistic win likelihood rather than 5.00+ long shots
     odds_3 = np.array([
-        float(m_in.odds.get("home") or 0),
-        float(m_in.odds.get("draw") or 0),
-        float(m_in.odds.get("away") or 0),
-    ])
-    ev_3 = final_3 * odds_3 - 1.0  # expected return per 1 staked
-    ev_masked = np.where(final_3 >= MIN_P, ev_3, -np.inf)
-    pick_idx = int(np.argmax(ev_masked)) if np.isfinite(ev_masked).any() else int(np.argmax(final_3))
+        float(m_in.odds.get("home") or 0.0),
+        float(m_in.odds.get("draw") or 0.0),
+        float(m_in.odds.get("away") or 0.0),
+    ], dtype=float)
+
+    ev_3 = np.where(odds_3 > 1.0, final_3 * odds_3 - 1.0, -1.0)
+    bounded_ev = np.clip(ev_3, -0.15, 0.25)
+
+    # Mild penalty only for extreme long shots (odds >= 5.00) unless probability is clearly strong
+    longshot_penalty = np.where((odds_3 >= 5.00) & (final_3 < 0.35), -0.12, 0.0)
+
+    balanced_score = (final_3 * 0.72) + (mc_3 * 0.18) + (bounded_ev * 0.10) + longshot_penalty
+    masked_score = np.where((final_3 >= MIN_P) & (odds_3 > 1.0), balanced_score, -np.inf)
+
+    if np.isfinite(masked_score).any():
+        pick_idx = int(np.argmax(masked_score))
+    else:
+        pick_idx = int(np.argmax(final_3))
+
     pick_code = ["1", "X", "2"][pick_idx]
-    confidence = float(final_3[pick_idx] * 100.0)  # the real model probability
+    confidence = float(final_3[pick_idx] * 100.0)
     ev_pct = float(ev_3[pick_idx] * 100.0)
 
     total_goals = g_home + g_away
