@@ -117,34 +117,18 @@ def _simulate_match_mc(
     final_3 = 0.55 * p_blend_3 + 0.45 * mc_3
     final_3 = final_3 / max(final_3.sum(), 1e-9)
 
-    # Probability-led pick scoring with a bounded edge adjustment so long shots
-    # do not automatically beat clearly stronger outcomes.
-    edge_3 = final_3 - p_imp_3
-    scores = (
-        (final_3 * 0.68)
-        + (mc_3 * 0.27)
-        + (np.clip(edge_3, -0.06, 0.10) * 0.25)
-    )
-
-    pick_idx = int(np.argmax(scores))
-    pick_labels = ["1", "X", "2"]
-    pick_code = pick_labels[pick_idx]
-
-    # Confidence Badge (e.g. 78% - 95%): reflects simulated conviction & margin
-    # across any fixture regardless of whether lowest odds are < 2.00 or >= 2.00.
-    sorted_scores = np.sort(scores)
-    score_gap = float(sorted_scores[-1] - sorted_scores[-2])
-    pick_prob = float(final_3[pick_idx])
-    mc_share = float(mc_3[pick_idx])
-
-    raw_conf = (
-        62.0
-        + pick_prob * 28.0
-        + mc_share * 14.0
-        + score_gap * 38.0
-        + ((_match_seed(m_in, idx) % 5) * 0.35)
-    )
-    confidence = float(np.clip(raw_conf, 76.0, 95.5))
+    MIN_P = 0.20  # stops extreme long shots winning on odds alone
+    odds_3 = np.array([
+        float(m_in.odds.get("home") or 0),
+        float(m_in.odds.get("draw") or 0),
+        float(m_in.odds.get("away") or 0),
+    ])
+    ev_3 = final_3 * odds_3 - 1.0  # expected return per 1 staked
+    ev_masked = np.where(final_3 >= MIN_P, ev_3, -np.inf)
+    pick_idx = int(np.argmax(ev_masked)) if np.isfinite(ev_masked).any() else int(np.argmax(final_3))
+    pick_code = ["1", "X", "2"][pick_idx]
+    confidence = float(final_3[pick_idx] * 100.0)  # the real model probability
+    ev_pct = float(ev_3[pick_idx] * 100.0)
 
     total_goals = g_home + g_away
     ou_sim = {
@@ -160,6 +144,7 @@ def _simulate_match_mc(
         "probs_pct": [round(float(x * 100.0), 2) for x in final_3],
         "pick_1x2": pick_code,
         "confidence": round(confidence, 1),
+        "ev_pct": round(ev_pct, 1),
         "expected_goals": round(float(np.mean(total_goals)), 2),
         "ou_sim": ou_sim,
     }
@@ -317,6 +302,7 @@ def predict(req: PredictRequest):
             "probs": [h_pct, d_pct, a_pct],
             "pick_1x2": mc["pick_1x2"],
             "confidence": mc["confidence"],
+            "ev_pct": mc["ev_pct"],
             "expected_goals": mc["expected_goals"],
         }
 
