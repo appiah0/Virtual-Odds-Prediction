@@ -28,13 +28,15 @@ jobs:
           python predict.py || true
 
       - name: Inspect model vs bookmaker divergence
+        continue-on-error: true
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         working-directory: ml
         run: python inspect_divergence.py
 
-- name: Edge hunt
+      - name: Edge hunt
+        continue-on-error: true
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
