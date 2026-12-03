@@ -123,7 +123,15 @@ def _simulate_match_mc(
     ], dtype=float)
     ev_3 = np.where(odds_3 > 1.0, final_3 * odds_3 - 1.0, -1.0)
     ok_mask = (final_3 >= MIN_P) & (odds_3 > 1.0)
-    pick_idx = int(np.argmax(np.where(ok_mask, ev_3, -np.inf))) if np.any(ok_mask) else int(np.argmax(final_3))
+    if np.any(ok_mask):
+        ev_masked = np.where(ok_mask, ev_3, -np.inf)
+        TOL = 0.04
+        best_ev = ev_masked.max()
+        cand = np.where(ev_masked >= best_ev - TOL)[0]
+        pick_idx = int(cand[np.argmax(final_3[cand])]) if len(cand) else int(np.argmax(final_3))
+    else:
+        pick_idx = int(np.argmax(final_3))
+
     pick_code = ["1", "X", "2"][pick_idx]
     confidence = float(final_3[pick_idx] * 100.0)
     ev_pct = float(ev_3[pick_idx] * 100.0)
