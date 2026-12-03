@@ -85,21 +85,28 @@ def _simulate_match_mc(
     idx: int,
     n_sims: int = MC_SIMULATIONS,
 ) -> Dict[str, Any]:
-    """Run Monte Carlo simulations for a single match using XGBoost + market + form features."""
+    """Use model probabilities directly for 1X2 and simulate goal totals for O/U."""
     rng = np.random.default_rng(_match_seed(m_in, idx))
+
+    p_sum = float(np.sum(p_blend_3))
+    final_3 = (
+        np.asarray(p_blend_3, dtype=float) / p_sum
+        if np.isfinite(p_sum) and p_sum > 0
+        else np.array([1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0], dtype=float)
+    )
 
     h_gf = float(row["home_roll5_gf"]) if pd.notna(row.get("home_roll5_gf")) else 1.45
     h_ga = float(row["home_roll5_ga"]) if pd.notna(row.get("home_roll5_ga")) else 1.25
     a_gf = float(row["away_roll5_gf"]) if pd.notna(row.get("away_roll5_gf")) else 1.35
     a_ga = float(row["away_roll5_ga"]) if pd.notna(row.get("away_roll5_ga")) else 1.35
 
-    tilt_h = float(np.clip(p_blend_3[0] / max(np.mean(p_blend_3), 1e-6), 0.72, 1.38))
-    tilt_a = float(np.clip(p_blend_3[2] / max(np.mean(p_blend_3), 1e-6), 0.72, 1.38))
+    tilt_h = float(np.clip(final_3[0] / max(np.mean(final_3), 1e-6), 0.72, 1.38))
+    tilt_a = float(np.clip(final_3[2] / max(np.mean(final_3), 1e-6), 0.72, 1.38))
 
     lam_h = float(np.clip(0.5 * (h_gf + a_ga) * (0.75 + 0.25 * tilt_h), 0.45, 3.60))
     lam_a = float(np.clip(0.5 * (a_gf + h_ga) * (0.75 + 0.25 * tilt_a), 0.40, 3.40))
 
-    draw_boost = float(np.clip((p_blend_3[1] - 0.24) * 0.65, -0.05, 0.14))
+    draw_boost = float(np.clip((final_3[1] - 0.24) * 0.65, -0.05, 0.14))
 
     g_home = rng.poisson(lam_h, size=n_sims)
     g_away = rng.poisson(lam_a, size=n_sims)
@@ -108,36 +115,15 @@ def _simulate_match_mc(
         close_mask = (np.abs(g_home - g_away) == 1) & (rng.random(size=n_sims) < draw_boost)
         g_away[close_mask] = g_home[close_mask]
 
-    mc_h = float(np.mean(g_home > g_away))
-    mc_d = float(np.mean(g_home == g_away))
-    mc_a = float(np.mean(g_home < g_away))
-    mc_3 = np.array([mc_h, mc_d, mc_a], dtype=float)
-    mc_3 = mc_3 / max(mc_3.sum(), 1e-9)
-
-    final_3 = 0.55 * p_blend_3 + 0.45 * mc_3
-    final_3 = final_3 / max(final_3.sum(), 1e-9)
-
-    MIN_P = 0.28  # keeps picks grounded in realistic win likelihood rather than 5.00+ long shots
+    MIN_P = 0.25  # matches train.py
     odds_3 = np.array([
         float(m_in.odds.get("home") or 0.0),
         float(m_in.odds.get("draw") or 0.0),
         float(m_in.odds.get("away") or 0.0),
     ], dtype=float)
-
     ev_3 = np.where(odds_3 > 1.0, final_3 * odds_3 - 1.0, -1.0)
-    bounded_ev = np.clip(ev_3, -0.15, 0.25)
-
-    # Mild penalty only for extreme long shots (odds >= 5.00) unless probability is clearly strong
-    longshot_penalty = np.where((odds_3 >= 5.00) & (final_3 < 0.35), -0.12, 0.0)
-
-    balanced_score = (final_3 * 0.72) + (mc_3 * 0.18) + (bounded_ev * 0.10) + longshot_penalty
-    masked_score = np.where((final_3 >= MIN_P) & (odds_3 > 1.0), balanced_score, -np.inf)
-
-    if np.isfinite(masked_score).any():
-        pick_idx = int(np.argmax(masked_score))
-    else:
-        pick_idx = int(np.argmax(final_3))
-
+    ok_mask = (final_3 >= MIN_P) & (odds_3 > 1.0)
+    pick_idx = int(np.argmax(np.where(ok_mask, ev_3, -np.inf))) if np.any(ok_mask) else int(np.argmax(final_3))
     pick_code = ["1", "X", "2"][pick_idx]
     confidence = float(final_3[pick_idx] * 100.0)
     ev_pct = float(ev_3[pick_idx] * 100.0)
@@ -323,10 +309,9 @@ def predict(req: PredictRequest):
             tag = k.replace(".", "_")
             sim_over = mc["ou_sim"][f"over_{tag}_pct"]
             if arr is not None and np.isfinite(arr[i]):
-                blended_over = 0.65 * float(np.clip(arr[i], 0.0, 100.0)) + 0.35 * sim_over
+                over_v = round(float(np.clip(arr[i], 0.0, 100.0)), 2)
             else:
-                blended_over = sim_over
-            over_v = round(float(np.clip(blended_over, 0.0, 100.0)), 2)
+                over_v = round(float(np.clip(sim_over, 0.0, 100.0)), 2)
             under_v = round(float(np.clip(100.0 - over_v, 0.0, 100.0)), 2)
             item[f"over_{tag}_pct"] = over_v
             item[f"under_{tag}_pct"] = under_v
