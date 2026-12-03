@@ -155,7 +155,9 @@ def build_features(df):
     for tag in ("home", "away"):
         sub = long[long.side == tag].set_index("row")
         for m in ("gf", "ga", "pts", "gd"):
-            df[f"{tag}_roll5_{m}"] = sub[f"roll5_{m}"].reindex(df.index)
+            col = f"{tag}_roll5_{m}"
+            calc = sub[f"roll5_{m}"].reindex(df.index)
+            df[col] = df[col].where(df[col].notna(), calc) if col in df.columns else calc
     for m in ("gf", "ga", "pts", "gd"):
         df[f"roll5_{m}_diff"] = df[f"home_roll5_{m}"] - df[f"away_roll5_{m}"]
     df["roll5_net_gd_diff"] = (
