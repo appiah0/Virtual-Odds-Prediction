@@ -3,12 +3,19 @@ and a backtest of the exact pick rule used in main.py."""
 import joblib
 import numpy as np
 from sklearn.calibration import CalibratedClassifierCV
-from sklearn.metrics import accuracy_score, brier_score_loss, log_loss
+from sklearn.metrics import accuracy_score, brier_score_loss
 from sklearn.model_selection import TimeSeriesSplit
 from xgboost import XGBClassifier
 
-from features import (FEATURES, OU_LINES, OU_TARGETS, add_targets, build_features,
-                      fetch_fixtures, get_client)
+from features import (
+    FEATURES,
+    OU_LINES,
+    OU_TARGETS,
+    add_targets,
+    build_features,
+    fetch_fixtures,
+    get_client,
+)
 
 ARTIFACT = "instant_football_xgb.joblib"
 SEED, MIN_P = 42, 0.25  # MIN_P must match the pick rule in main.py
@@ -16,23 +23,44 @@ IMP, ODDS = ["imp_home", "imp_draw", "imp_away"], ["odds_home", "odds_draw", "od
 
 # The lobby screenshot only has 1X2 odds + stars. Anything built from O/U, GG/NG or
 # double-chance odds is NaN at serve time, so the model must not depend on it.
-NOT_AT_SERVE = ({"slope_15_25", "slope_25_35", "imp_gg", "imp_1x", "imp_12", "imp_2x"}
-                | {f"imp_over_{l}" for l in OU_LINES})
+NOT_AT_SERVE = (
+    {"slope_15_25", "slope_25_35", "imp_gg", "imp_1x", "imp_12", "imp_2x"}
+    | {f"imp_over_{l}" for l in OU_LINES}
+)
 SERVE_FEATURES = [f for f in FEATURES if f not in NOT_AT_SERVE]
 
 # Kept for compatibility with other scripts (e.g. inspect_divergence.py imports these)
-BASE = dict(n_estimators=300, max_depth=3, learning_rate=0.03, subsample=0.8,
-            colsample_bytree=0.8, min_child_weight=5, reg_lambda=2.0,
-            tree_method="hist", random_state=SEED, n_jobs=-1)
+BASE = dict(
+    n_estimators=300,
+    max_depth=3,
+    learning_rate=0.03,
+    subsample=0.8,
+    colsample_bytree=0.8,
+    min_child_weight=5,
+    reg_lambda=2.0,
+    tree_method="hist",
+    random_state=SEED,
+    n_jobs=-1,
+)
 
 
 def calibrated(estimator):
     return CalibratedClassifierCV(estimator, method="sigmoid", cv=TimeSeriesSplit(n_splits=5))
 
 
-RES = dict(objective="multi:softprob", num_class=3, max_depth=2, learning_rate=0.01,
-           subsample=0.7, colsample_bytree=0.7, min_child_weight=20, reg_lambda=10.0,
-           tree_method="hist", random_state=SEED, n_jobs=-1)
+RES = dict(
+    objective="multi:softprob",
+    num_class=3,
+    max_depth=2,
+    learning_rate=0.01,
+    subsample=0.7,
+    colsample_bytree=0.7,
+    min_child_weight=20,
+    reg_lambda=10.0,
+    tree_method="hist",
+    random_state=SEED,
+    n_jobs=-1,
+)
 
 
 def margin(d):
@@ -54,8 +82,11 @@ def main():
     df = df[df.y_1x2.notna() & df[IMP].notna().all(axis=1)].reset_index(drop=True)
     rounds = np.sort(df.round_no.unique())
     c_va, c_te = rounds[int(len(rounds) * 0.64)], rounds[int(len(rounds) * 0.8)]
-    tr, va, te = (df[df.round_no < c_va], df[(df.round_no >= c_va) & (df.round_no < c_te)],
-                  df[df.round_no >= c_te])
+    tr, va, te = (
+        df[df.round_no < c_va],
+        df[(df.round_no >= c_va) & (df.round_no < c_te)],
+        df[df.round_no >= c_te],
+    )
     print(f"train {len(tr)} | val {len(va)} | test {len(te)}\n")
 
     # ---- 1X2: residual on top of bookmaker probabilities; pick #trees on validation ----
@@ -75,8 +106,10 @@ def main():
     p = m1.predict_proba(te[SERVE_FEATURES], base_margin=margin(te))
     b = te[IMP].values
     print(f"\nTest log-loss model {row_ll(p, y).mean():.4f} | bookmaker {row_ll(b, y).mean():.4f}")
-    print(f"Test accuracy (top prob) model {accuracy_score(y, p.argmax(1)):.3%} | "
-          f"bookmaker {accuracy_score(y, b.argmax(1)):.3%}")
+    print(
+        f"Test accuracy (top prob) model {accuracy_score(y, p.argmax(1)):.3%} | "
+        f"bookmaker {accuracy_score(y, b.argmax(1)):.3%}"
+    )
 
     # ---- Backtest the serving pick rule ----
     odds = te[ODDS].values
@@ -88,7 +121,10 @@ def main():
     def rep(name, k):
         hit = k == y
         prof = np.where(hit, odds[np.arange(len(y)), k] - 1, -1.0)
-        print(f"{name:<26} H/D/A {np.bincount(k, minlength=3)} hit {hit.mean():.1%} ROI {prof.mean() * 100:+.1f}%")
+        print(
+            f"{name:<26} H/D/A {np.bincount(k, minlength=3)} "
+            f"hit {hit.mean():.1%} ROI {prof.mean() * 100:+.1f}%"
+        )
 
     print("\n=== Pick-rule backtest (test rounds) ===")
     rep(f"Value, p >= {MIN_P:.0%}", pick)
@@ -101,11 +137,23 @@ def main():
     metrics = {}
     for k in OU_TARGETS:
         m = CalibratedClassifierCV(
-            XGBClassifier(objective="binary:logistic", eval_metric="logloss", n_estimators=200,
-                          max_depth=3, learning_rate=0.03, subsample=0.8, colsample_bytree=0.8,
-                          min_child_weight=10, reg_lambda=3.0, tree_method="hist",
-                          random_state=SEED, n_jobs=-1),
-            method="sigmoid", cv=TimeSeriesSplit(n_splits=5))
+            XGBClassifier(
+                objective="binary:logistic",
+                eval_metric="logloss",
+                n_estimators=200,
+                max_depth=3,
+                learning_rate=0.03,
+                subsample=0.8,
+                colsample_bytree=0.8,
+                min_child_weight=10,
+                reg_lambda=3.0,
+                tree_method="hist",
+                random_state=SEED,
+                n_jobs=-1,
+            ),
+            method="sigmoid",
+            cv=TimeSeriesSplit(n_splits=5),
+        )
         trn = df[df.round_no < c_te]
         m.fit(trn[SERVE_FEATURES], trn[f"y_over_{k}"].astype(int))
         po = m.predict_proba(te[SERVE_FEATURES])[:, 1]
@@ -115,10 +163,18 @@ def main():
         print(f"O/U {k}: Brier model {metrics[f'ou_{k}'][0]:.4f} | base-rate {metrics[f'ou_{k}'][1]:.4f}")
         models[f"ou_{k}"] = m
 
-    joblib.dump({"models": models, "features": SERVE_FEATURES, "1x2_features": SERVE_FEATURES,
-                 "ou_features": SERVE_FEATURES,
-                 "blend_alphas": {"1x2": 0.0, "ou_1.5": 1.0, "ou_2.5": 1.0, "ou_3.5": 1.0},
-                 "metrics": metrics, "test_start_round": int(c_te)}, ARTIFACT)
+    joblib.dump(
+        {
+            "models": models,
+            "features": SERVE_FEATURES,
+            "1x2_features": SERVE_FEATURES,
+            "ou_features": SERVE_FEATURES,
+            "blend_alphas": {"1x2": 1.0, "ou_1.5": 1.0, "ou_2.5": 1.0, "ou_3.5": 1.0},
+            "metrics": metrics,
+            "test_start_round": int(c_te),
+        },
+        ARTIFACT,
+    )
     print(f"\nSaved -> {ARTIFACT}")
 
 
