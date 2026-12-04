@@ -49,7 +49,7 @@ html,body{background:#fff;color:var(--ink);font-family:'Plus Jakarta Sans',sans-
 .i-lg{width:22px;height:22px}
 .star-on{color:#f59e0b;fill:#f59e0b}
 .star-off{color:#d1d5db}
-.nav{position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(255,255,255,.96);backdrop-filter:blur:10px;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(255,255,255,.96);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 .nav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0 8px;font-size:10.5px;font-weight:600;color:#8b90a5}
 .nav a.on{color:var(--p2)}
 .nav a.on .pill{background:#ede9fe}
@@ -97,32 +97,28 @@ html,body{background:#fff;color:var(--ink);font-family:'Plus Jakarta Sans',sans-
 .algo-tag{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:3px 8px;border-radius:8px;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;animation:algoGlow 2.4s ease-in-out infinite}
 @keyframes algoGlow{0%,100%{box-shadow:0 0 0 0 rgba(16,185,129,.25)}50%{box-shadow:0 0 0 5px rgba(16,185,129,0)}}
 
-/* Coins & VIP Diamonds flying into balance + target pulse */
-.fly-layer{position:fixed;inset:0;pointer-events:none;z-index:120;overflow:hidden}
-.fly-token{position:fixed;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Outfit',sans-serif;font-weight:800;font-size:12px;transform:translate(-50%,-50%);animation:flyIntoBalance var(--dur,720ms) cubic-bezier(.22,.82,.25,1) forwards}
-.fly-coin{background:radial-gradient(circle at 30% 30%,#fef08a,#f59e0b 65%,#b45309);color:#78350f;border:2px solid #fde68a;box-shadow:0 8px 18px -4px rgba(217,119,6,.55)}
-.fly-gem{background:radial-gradient(circle at 30% 30%,#ede9fe,#a855f7 65%,#6d28d9);color:#fff;border:2px solid #e9d5ff;border-radius:9px;box-shadow:0 8px 18px -4px rgba(124,58,237,.6)}
-@keyframes flyIntoBalance{
-  0%{opacity:0;transform:translate(-50%,-50%) scale(.45) rotate(0deg)}
-  18%{opacity:1;transform:translate(-50%,-50%) translate(var(--pop-x),var(--pop-y)) scale(1.15) rotate(calc(var(--rot) * .25))}
-  100%{opacity:0.95;transform:translate(-50%,-50%) translate(var(--tx),var(--ty)) scale(.68) rotate(var(--rot))}
-}
-.bal-hit-coins{animation:balHitAmber .48s cubic-bezier(.22,1,.36,1)}
-.bal-hit-diamonds{animation:balHitPurple .48s cubic-bezier(.22,1,.36,1)}
-@keyframes balHitAmber{
-  0%{transform:scale(1)}
-  40%{transform:scale(1.06);box-shadow:0 0 0 6px rgba(245,158,11,.28)}
-  100%{transform:scale(1);box-shadow:none}
-}
-@keyframes balHitPurple{
-  0%{transform:scale(1)}
-  40%{transform:scale(1.06);box-shadow:0 0 0 6px rgba(124,58,237,.28)}
-  100%{transform:scale(1);box-shadow:none}
+/* Coin & diamond splash particles */
+.splash-layer{position:fixed;inset:0;pointer-events:none;z-index:110;overflow:hidden}
+.splash-token{position:fixed;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Outfit',sans-serif;font-weight:800;font-size:12px;box-shadow:0 8px 18px -4px rgba(15,18,38,.45);transform:translate(-50%,-50%) scale(.4);animation:coinSplash var(--dur,850ms) cubic-bezier(.16,.84,.32,1) forwards}
+.splash-coin{background:radial-gradient(circle at 30% 30%,#fef08a,#f59e0b 65%,#b45309);color:#78350f;border:2px solid #fde68a}
+.splash-gem{background:radial-gradient(circle at 30% 30%,#ede9fe,#a855f7 65%,#6d28d9);color:#fff;border:2px solid #e9d5ff;border-radius:10px}
+@keyframes coinSplash{
+  0%{opacity:1;transform:translate(-50%,-50%) translate(0,0) scale(.5) rotate(0deg)}
+  25%{opacity:1;transform:translate(-50%,-50%) translate(calc(var(--dx) * .45),calc(var(--dy) * .45 - 18px)) scale(1.12) rotate(calc(var(--rot) * .4))}
+  100%{opacity:0;transform:translate(-50%,-50%) translate(var(--dx),calc(var(--dy) + 52px)) scale(.75) rotate(var(--rot))}
 }
 
 .modal-bg{position:fixed;inset:0;background:rgba(15,18,38,.55);backdrop-filter:blur(3px);z-index:90;display:flex;align-items:center;justify-content:center;padding:24px}
 .modal{background:#fff;border-radius:26px;max-width:360px;width:100%;padding:26px;text-align:center;box-shadow:0 30px 60px -20px rgba(15,18,38,.5);animation:pop .25s ease}
 @keyframes pop{from{transform:scale(.92);opacity:0}to{transform:scale(1);opacity:1}}
+.fly-token{position:fixed;left:0;top:0;z-index:9999;pointer-events:none;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:800 12px Outfit,sans-serif;color:#fff;will-change:transform,opacity}
+.fly-coin{background:radial-gradient(circle at 30% 30%,#fde68a,#f59e0b 60%,#b45309);box-shadow:0 0 10px rgba(245,158,11,.8)}
+.fly-gem{background:radial-gradient(circle at 30% 30%,#e9d5ff,#a855f7 60%,#6d28d9);box-shadow:0 0 10px rgba(168,85,247,.8);border-radius:6px;transform-origin:center}
+@keyframes balTile{0%{transform:scale(1)}40%{transform:scale(1.22)}100%{transform:scale(1)}}
+@keyframes balRing{0%{box-shadow:0 0 0 0 var(--ring,rgba(245,158,11,.55))}100%{box-shadow:0 0 0 16px rgba(255,255,255,0)}}
+@keyframes balNum{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
+.bal-hit{animation:balTile .32s ease-out,balRing .5s ease-out}
+.bal-counting{display:inline-block;color:#16a34a;animation:balNum .45s ease-in-out 3;transition:color .4s}
 @keyframes spin{to{transform:rotate(360deg)}}.spin{animation:spin 1s linear infinite}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 :focus-visible{outline:3px solid #c4b5fd;outline-offset:2px}
@@ -168,7 +164,7 @@ const PLATFORM = {
 };
 const COIN_PACKS = [
   { id: 'starter', name: 'Starter Coins Pack', price: 100, desc: '1,000 Coins for Predictions.' },
-  { id: 'pro',     name: 'Pro Coins Pack',     price: 300, desc: '4,500 Coins for Accurate Picks.', popular: true },
+  { id: 'pro',     name: 'Pro Coins Pack',     price: 300,  desc: '4,500 Coins for Accurate Picks.', popular: true },
   { id: 'mega',    name: 'Mega Coins Pack',    price: 700, desc: '8,300 Coins for High Accuracy Picks.' }
 ];
 const DIAMOND_PACKS = [
@@ -186,90 +182,35 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 function normPhone(p) { let d = String(p).replace(/\D/g, ''); if (d.startsWith('233')) d = d.slice(3); if (d.startsWith('0')) d = d.slice(1); return d; }
 const msg = e => (typeof e === 'string' ? e : e?.message || 'Something went wrong.');
 
-function findBalanceTarget(kind) {
-  const isGem = kind === 'diamonds';
-  const candidates = isGem
-    ? ['#bal-diamonds', '.bal-diamonds-box']
-    : ['#bal-coins', '.bal-coins-box'];
-  for (const sel of candidates) {
-    const els = [...document.querySelectorAll(sel)];
-    const vis = els.find(el => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0);
-    if (vis) return vis;
-  }
-  return null;
-}
-
-function pulseBalanceBox(target, kind) {
-  if (!target) return;
-  const box = target.closest('.rounded-2xl, .card') || target;
-  const cls = kind === 'diamonds' ? 'bal-hit-diamonds' : 'bal-hit-coins';
-  box.classList.remove('bal-hit-coins', 'bal-hit-diamonds');
-  void box.offsetWidth;
-  box.classList.add(cls);
-  setTimeout(() => box.classList.remove(cls), 520);
-}
-
-function animateBalanceCount(kind, fromVal, toVal, duration = 700) {
-  const target = kind === 'diamonds' ? $('#bal-diamonds') : $('#bal-coins');
-  if (!target) return;
-  const start = Number(fromVal) || 0;
-  const end = Number(toVal) || 0;
-  if (start === end) {
-    target.textContent = end.toLocaleString();
-    return;
-  }
-  const t0 = performance.now();
-  function step(now) {
-    const p = Math.min(1, (now - t0) / duration);
-    const eased = 1 - Math.pow(1 - p, 3);
-    const cur = Math.round(start + (end - start) * eased);
-    target.textContent = cur.toLocaleString();
-    if (p < 1) requestAnimationFrame(step);
-    else target.textContent = end.toLocaleString();
-  }
-  requestAnimationFrame(step);
-}
-
-function flyTokensToBalance(fromEl, kind = 'coins') {
-  const target = findBalanceTarget(kind);
-  const srcRect = fromEl ? fromEl.getBoundingClientRect() : { left: window.innerWidth / 2, top: window.innerHeight * 0.65, width: 40, height: 40 };
-  const startX = srcRect.left + srcRect.width / 2;
-  const startY = srcRect.top + srcRect.height / 2;
-
-  const dstRect = target ? target.getBoundingClientRect() : { left: window.innerWidth / 2, top: 90, width: 40, height: 40 };
-  const endX = dstRect.left + dstRect.width / 2;
-  const endY = dstRect.top + dstRect.height / 2;
-
+function splashCoins(el, kind = 'coins') {
+  if (!el) return;
+  const rect = el.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  window.__buyPt = { x: cx, y: cy, t: Date.now() };
   const layer = document.createElement('div');
-  layer.className = 'fly-layer';
-  const count = 9;
+  layer.className = 'splash-layer';
+  const count = 14;
   for (let i = 0; i < count; i++) {
-    const delay = i * 55;
-    const dur = 640 + (i % 3) * 80;
-    const popX = Math.round((Math.random() - 0.5) * 64) + 'px';
-    const popY = Math.round(-16 - Math.random() * 28) + 'px';
-    const tx = Math.round(endX - startX + (Math.random() - 0.5) * 14) + 'px';
-    const ty = Math.round(endY - startY + (Math.random() - 0.5) * 10) + 'px';
-    const rot = Math.round((Math.random() - 0.5) * 260) + 'deg';
-
+    const angle = (-Math.PI * 0.92) + (Math.PI * 0.84) * (i / (count - 1)) + (Math.random() - 0.5) * 0.25;
+    const dist = 56 + Math.random() * 68;
+    const dx = Math.round(Math.cos(angle) * dist) + 'px';
+    const dy = Math.round(Math.sin(angle) * dist) + 'px';
+    const rot = Math.round((Math.random() - 0.5) * 320) + 'deg';
+    const dur = Math.round(680 + Math.random() * 340) + 'ms';
     const tok = document.createElement('div');
-    tok.className = `fly-token ${kind === 'diamonds' ? 'fly-gem' : 'fly-coin'}`;
-    tok.style.left = startX + 'px';
-    tok.style.top = startY + 'px';
-    tok.style.animationDelay = delay + 'ms';
-    tok.style.setProperty('--dur', dur + 'ms');
-    tok.style.setProperty('--pop-x', popX);
-    tok.style.setProperty('--pop-y', popY);
-    tok.style.setProperty('--tx', tx);
-    tok.style.setProperty('--ty', ty);
+    tok.className = `splash-token ${kind === 'diamonds' ? 'splash-gem' : 'splash-coin'}`;
+    tok.style.left = cx + 'px';
+    tok.style.top = cy + 'px';
+    tok.style.setProperty('--dx', dx);
+    tok.style.setProperty('--dy', dy);
     tok.style.setProperty('--rot', rot);
+    tok.style.setProperty('--dur', dur);
     tok.textContent = kind === 'diamonds' ? '◆' : '₵';
     layer.appendChild(tok);
   }
   document.body.appendChild(layer);
-
-  setTimeout(() => pulseBalanceBox(target, kind), 520);
-  setTimeout(() => layer.remove(), 1400);
+  setTimeout(() => layer.remove(), 1150);
 }
 
 const adapter = {
@@ -308,7 +249,7 @@ async function loadMe() {
     sb.from('scans').select('id,tier,allowed,created_at', { count: 'exact' }).order('created_at', { ascending: false }).limit(5),
   ]);
   if (!p.data) { state.me = null; return null; }
-  state.me = { email: s.user.email, ...p.data, cash: Number(p.data.cash), coins: Number(p.data.coins || 0), diamonds: Number(p.data.diamonds || 0), tx: t.data || [], scans: sc.data || [], scanCount: sc.count || 0 };
+  state.me = { email: s.user.email, ...p.data, cash: Number(p.data.cash), tx: t.data || [], scans: sc.data || [], scanCount: sc.count || 0 };
   return state.me;
 }
 
@@ -484,9 +425,9 @@ function footer() {
 }
 
 function walletCard(u, variant = 'dash') {
-  const bal = (cls, id, bg, bd, tileBg, tileIc, label, val, lc) => `<div class="rounded-2xl p-3 flex items-center gap-3 ${cls}" style="background:${bg};border:1.5px solid ${bd}">
+  const bal = (cls, bg, bd, tileBg, tileIc, label, val, lc) => `<div class="rounded-2xl p-3 flex items-center gap-3 ${cls}" style="background:${bg};border:1.5px solid ${bd}">
     <div class="w-11 h-11 rounded-full flex-none flex items-center justify-center text-white" style="background:${tileBg}">${ic(tileIc)}</div>
-    <div><div class="text-[10px] font-extrabold tracking-wider" style="color:${lc}">${label}</div><div id="${id}" class="font-display font-bold text-xl">${val}</div></div></div>`;
+    <div><div class="text-[10px] font-extrabold tracking-wider" style="color:${lc}">${label}</div><div class="font-display font-bold text-xl">${val}</div></div></div>`;
   if (variant === 'plain') {
     return `<div class="rounded-[26px] p-5" style="background:linear-gradient(180deg,#ffffff,#faf5ff);border:1.5px solid #e9d5ff;box-shadow:0 10px 30px -14px rgba(124,58,237,.35)">
       <div class="flex items-center justify-between gap-3">
@@ -494,8 +435,8 @@ function walletCard(u, variant = 'dash') {
         <div class="flex items-center gap-2 flex-none"><a href="#/deposit" class="btn btn-primary !py-2.5 !px-4 text-sm">${ic('plus')} Deposit</a><a href="#/profile" class="w-11 h-11 rounded-full border border-[var(--line)] bg-white flex items-center justify-center text-slate-500" aria-label="History">${ic('history')}</a></div>
       </div>
       <div class="grid grid-cols-2 gap-3 mt-4 pt-4 border-t border-purple-100">
-        ${bal('bal-coins-box', 'bal-coins', '#fffbeb', '#fde68a', 'linear-gradient(135deg,#fbbf24,#d97706)', 'coins', 'COINS BALANCE', u.coins.toLocaleString(), '#b45309')}
-        ${bal('bal-diamonds-box', 'bal-diamonds', '#faf5ff', '#e9d5ff', 'linear-gradient(135deg,#a855f7,#7c3aed)', 'gem', 'VIP DIAMONDS', u.diamonds.toLocaleString(), '#7c3aed')}
+        ${bal('', '#fffbeb', '#fde68a', 'linear-gradient(135deg,#fbbf24,#d97706)', 'coins', 'COINS BALANCE', u.coins.toLocaleString(), '#b45309')}
+        ${bal('', '#faf5ff', '#e9d5ff', 'linear-gradient(135deg,#a855f7,#7c3aed)', 'gem', 'VIP DIAMONDS', u.diamonds.toLocaleString(), '#7c3aed')}
       </div></div>`;
   }
   return `<div class="rounded-[26px] overflow-hidden" style="border:1.5px solid #e9d5ff;box-shadow:0 10px 30px -14px rgba(124,58,237,.45)">
@@ -505,15 +446,11 @@ function walletCard(u, variant = 'dash') {
       <a href="#/deposit" class="btn !py-2.5 !px-4 text-sm bg-slate-900 text-white flex-none">Deposit ${ic('plus')}</a>
     </div>
     <div class="bg-white p-3 flex items-center gap-2.5">
-      <div class="bal-coins-box flex items-center gap-2.5 rounded-xl px-1.5 py-1">
-        <div class="w-10 h-10 rounded-xl flex-none bg-amber-50 text-amber-600 flex items-center justify-center">${ic('coins')}</div>
-        <div><div class="text-[10px] font-extrabold tracking-wider text-[var(--mute)]">COINS BALANCE</div><div id="bal-coins" class="font-display font-bold leading-tight">${u.coins.toLocaleString()}</div></div>
-      </div>
+      <div class="w-10 h-10 rounded-xl flex-none bg-amber-50 text-amber-600 flex items-center justify-center">${ic('coins')}</div>
+      <div><div class="text-[10px] font-extrabold tracking-wider text-[var(--mute)]">COINS BALANCE</div><div class="font-display font-bold leading-tight"><span data-bal="coins" data-v="${u.coins}">${u.coins.toLocaleString()}</span></div></div>
       <span class="w-px h-8 bg-[var(--line)]"></span>
-      <div class="bal-diamonds-box flex items-center gap-2.5 rounded-xl px-1.5 py-1">
-        <div class="w-10 h-10 rounded-xl flex-none bg-purple-50 text-purple-600 flex items-center justify-center">${ic('gem')}</div>
-        <div><div class="text-[10px] font-extrabold tracking-wider text-[var(--mute)]">VIP DIAMONDS</div><div id="bal-diamonds" class="font-display font-bold leading-tight">${u.diamonds.toLocaleString()}</div></div>
-      </div>
+      <div class="w-10 h-10 rounded-xl flex-none bg-purple-50 text-purple-600 flex items-center justify-center">${ic('gem')}</div>
+      <div><div class="text-[10px] font-extrabold tracking-wider text-[var(--mute)]">VIP DIAMONDS</div><div class="font-display font-bold leading-tight"><span data-bal="diamonds" data-v="${u.diamonds}">${u.diamonds.toLocaleString()}</span></div></div>
       <a href="#/packages" class="ml-auto chip !bg-white font-bold text-xs whitespace-nowrap">Get Tokens <span class="w-5 h-5 rounded-full grad text-white flex items-center justify-center">${ic('plus', '!w-3 !h-3')}</span></a>
     </div></div>`;
 }
@@ -919,13 +856,9 @@ V.predict = u => {
       <button data-action="bell" class="w-11 h-11 rounded-full bg-white border border-[var(--line)] flex items-center justify-center flex-none" aria-label="Notifications">${ic('bell')}</button>
     </div>
     <div class="wrap mt-4 relative"><div class="card p-3 flex items-center gap-3">
-      <div class="bal-coins-box flex items-center gap-2.5 rounded-xl px-1.5 py-1">
-        <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">${ic('coins')}</div><div><div class="text-[10px] font-bold tracking-wider text-[var(--mute)]">COINS BALANCE</div><div id="bal-coins" class="font-display font-bold">${u.coins.toLocaleString()}</div></div>
-      </div>
+      <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">${ic('coins')}</div><div><div class="text-[10px] font-bold tracking-wider text-[var(--mute)]">COINS BALANCE</div><div class="font-display font-bold"><span data-bal="coins" data-v="${u.coins}">${u.coins.toLocaleString()}</span></div></div>
       <span class="w-px h-8 bg-[var(--line)]"></span>
-      <div class="bal-diamonds-box flex items-center gap-2.5 rounded-xl px-1.5 py-1">
-        <div class="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">${ic('gem')}</div><div><div class="text-[10px] font-bold tracking-wider text-[var(--mute)]">VIP DIAMONDS</div><div id="bal-diamonds" class="font-display font-bold">${u.diamonds.toLocaleString()}</div></div>
-      </div>
+      <div class="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">${ic('gem')}</div><div><div class="text-[10px] font-bold tracking-wider text-[var(--mute)]">VIP DIAMONDS</div><div class="font-display font-bold"><span data-bal="diamonds" data-v="${u.diamonds}">${u.diamonds.toLocaleString()}</span></div></div>
       <a href="#/packages" class="ml-auto chip !bg-white font-bold">Get Tokens <span class="w-5 h-5 rounded-full grad text-white flex items-center justify-center">${ic('plus', '!w-3 !h-3')}</span></a>
     </div></div>
     <div class="wrap mt-4 relative"><div class="grid grid-cols-3 gap-1 p-1.5 rounded-full bg-slate-100">
@@ -1203,21 +1136,72 @@ async function reconcilePayments(force) {
     return r.credited || 0;
   } catch { return 0; }
 }
-async function settle(status, okMsg, opts = {}) {
-  const prevCoins = state.me?.coins ?? 0;
-  const prevDiamonds = state.me?.diamonds ?? 0;
-  if (status === 'successful') {
-    toast(okMsg);
-    if (opts.srcEl && opts.kind) flyTokensToBalance(opts.srcEl, opts.kind);
-  }
+async function settle(status, okMsg) {
+  if (status === 'successful') toast(okMsg);
   else if (status === 'failed') toast('The payment did not go through. You were not charged.');
   else if (status === 'canceled') toast('Payment canceled.');
   else toast('Still waiting for confirmation. Your balance updates automatically when it arrives.');
   await render(true);
-  if (status === 'successful' && state.me && opts.kind) {
-    if (opts.kind === 'coins') animateBalanceCount('coins', prevCoins, state.me.coins);
-    if (opts.kind === 'diamonds') animateBalanceCount('diamonds', prevDiamonds, state.me.diamonds);
+}
+
+// ---- Balance animation: coins/diamonds fly into the balance and the number counts up ----
+const lastBal = { uid: null, coins: null, diamonds: null };
+function flyTokens(kind, target) {
+  const tr = target.getBoundingClientRect();
+  const tx = tr.left + tr.width / 2 - 11, ty = tr.top + tr.height / 2 - 11;
+  const p = window.__buyPt && Date.now() - window.__buyPt.t < 120000 ? window.__buyPt : { x: innerWidth / 2, y: innerHeight - 120 };
+  const count = 12;
+  for (let i = 0; i < count; i++) {
+    const tok = document.createElement('div');
+    tok.className = 'fly-token ' + (kind === 'diamonds' ? 'fly-gem' : 'fly-coin');
+    tok.textContent = kind === 'diamonds' ? '\u25C6' : '\u20B5';
+    document.body.appendChild(tok);
+    const sx = p.x - 11 + (Math.random() - 0.5) * 70, sy = p.y - 11 + (Math.random() - 0.5) * 30;
+    const mx = (sx + tx) / 2 + (Math.random() - 0.5) * 120, my = Math.min(sy, ty) - 40 - Math.random() * 60;
+    const a = tok.animate([
+      { transform: `translate(${sx}px,${sy}px) scale(.4) rotate(0deg)`, opacity: 0 },
+      { transform: `translate(${sx}px,${sy}px) scale(1.1) rotate(60deg)`, opacity: 1, offset: .15 },
+      { transform: `translate(${mx}px,${my}px) scale(1) rotate(200deg)`, opacity: 1, offset: .55 },
+      { transform: `translate(${tx}px,${ty}px) scale(.5) rotate(360deg)`, opacity: .9 }
+    ], { duration: 900 + Math.random() * 300, delay: i * 70, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' });
+    a.onfinish = () => tok.remove();
   }
+}
+function countUp(el, from, to, delay, dur) {
+  el.classList.add('bal-counting');
+  el.textContent = from.toLocaleString();
+  const t0 = performance.now() + delay;
+  const step = now => {
+    const k = Math.min(1, Math.max(0, (now - t0) / dur)), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = Math.round(from + (to - from) * e).toLocaleString();
+    if (k < 1) requestAnimationFrame(step);
+    else { el.textContent = to.toLocaleString(); el.classList.remove('bal-counting'); }
+  };
+  requestAnimationFrame(step);
+}
+function animateBalances(me) {
+  if (!me) return;
+  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const same = lastBal.uid === me.id;
+  ['coins', 'diamonds'].forEach(kind => {
+    const nv = Number(me[kind]) || 0, ov = lastBal[kind];
+    if (same && ov !== null && nv > ov && !reduce) {
+      const el = document.querySelector(`[data-bal="${kind}"]`);
+      if (el) {
+        const dur = 1400, flight = 900;
+        el.textContent = ov.toLocaleString();
+        flyTokens(kind, el.parentElement.previousElementSibling || el);
+        countUp(el, ov, nv, flight - 250, dur);
+        const tile = el.parentElement.previousElementSibling;
+        if (tile) {
+          tile.style.setProperty('--ring', kind === 'diamonds' ? 'rgba(168,85,247,.55)' : 'rgba(245,158,11,.55)');
+          for (let i = 0; i < 6; i++) setTimeout(() => { tile.classList.remove('bal-hit'); void tile.offsetWidth; tile.classList.add('bal-hit'); }, flight + i * 260);
+        }
+      }
+    }
+    lastBal[kind] = nv;
+  });
+  lastBal.uid = me.id;
 }
 
 let wallet = null;
@@ -1225,24 +1209,9 @@ function watchWallet(uid) {
   if (wallet && wallet.uid === uid) return;
   if (wallet) sb.removeChannel(wallet.ch);
   const ch = sb.channel('wallet-' + uid)
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: 'id=eq.' + uid }, (payload) => {
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: 'id=eq.' + uid }, () => {
       const page = location.hash.replace(/^#\/?/, '');
-      if (['dashboard', 'packages', 'deposit', 'profile'].includes(page)) {
-        const oldC = state.me?.coins ?? 0;
-        const oldD = state.me?.diamonds ?? 0;
-        const newC = Number(payload?.new?.coins ?? oldC);
-        const newD = Number(payload?.new?.diamonds ?? oldD);
-        render(true).then(() => {
-          if (newC > oldC) {
-            flyTokensToBalance(findBalanceTarget('coins'), 'coins');
-            animateBalanceCount('coins', oldC, newC);
-          }
-          if (newD > oldD) {
-            flyTokensToBalance(findBalanceTarget('diamonds'), 'diamonds');
-            animateBalanceCount('diamonds', oldD, newD);
-          }
-        });
-      }
+      if (['dashboard', 'packages', 'deposit', 'profile'].includes(page)) render(true);
     })
     .subscribe();
   wallet = { uid, ch };
@@ -1270,6 +1239,7 @@ async function render(keep) {
   const showNav = me && ['dashboard', 'packages', 'profile', 'feedback', 'report'].includes(name);
   $('#app').innerHTML = html + (showNav ? nav(name) : '') + (name === 'predict' && me ? nav('predict') : '');
   lucide.createIcons();
+  animateBalances(me);
   if (!keep) window.scrollTo(0, 0);
   const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
   if (me && me.tx.some(t => t.reference && ['pending', 'canceled', 'failed'].includes(t.status) && new Date(t.created_at).getTime() > weekAgo)) reconcilePayments();
@@ -1334,24 +1304,16 @@ document.addEventListener('click', async e => {
     case 'soon': toast('This tool is coming soon.'); break;
     case 'packtab': state.packTab = v; render(); break;
     case 'splash-pack': {
-      flyTokensToBalance(b, b.dataset.kind || state.packTab);
+      splashCoins(b, b.dataset.kind || state.packTab);
       toast('Choose Buy with wallet balance or Pay with MoMo below.');
       break;
     }
     case 'buy': {
-      const kind = b.dataset.kind || state.packTab;
-      const prevCoins = u?.coins ?? 0;
-      const prevDiamonds = u?.diamonds ?? 0;
-      flyTokensToBalance(b, kind);
+      splashCoins(b, b.dataset.kind || state.packTab);
       go(async () => {
         const { error } = await sb.rpc('buy_package', { p_id: b.dataset.id });
         if (error) throw error.message;
-        toast('Package added to your account.');
-        await render(true);
-        if (state.me) {
-          if (kind === 'coins') animateBalanceCount('coins', prevCoins, state.me.coins);
-          if (kind === 'diamonds') animateBalanceCount('diamonds', prevDiamonds, state.me.diamonds);
-        }
+        toast('Package added to your account.'); render();
       });
       break;
     }
@@ -1364,9 +1326,9 @@ document.addEventListener('click', async e => {
       break;
     }
     case 'paypack': {
-      const kind = b.dataset.kind || state.packTab;
+      splashCoins(b, b.dataset.kind || state.packTab);
       b.disabled = true;
-      go(async () => { await settle(await pay({ kind: 'package', package_id: b.dataset.id }), 'Payment received. Your package is added.', { srcEl: b, kind }); }).finally(() => { b.disabled = false; });
+      go(async () => { await settle(await pay({ kind: 'package', package_id: b.dataset.id }), 'Payment received. Your package is added.'); }).finally(() => { b.disabled = false; });
       break;
     }
     case 'refresh': reconcilePayments(true).then(n => { if (!n) toast('No new confirmed payments yet. Try again in a minute.'); }); break;
