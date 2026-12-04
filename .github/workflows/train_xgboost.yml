@@ -51,6 +51,14 @@ jobs:
         working-directory: ml
         run: python dc_test.py
 
+      - name: model_zoo.py
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        working-directory: ml
+        run: python model_zoo.py
+
       - name: Beat the bookmaker test
         continue-on-error: true
         env:
