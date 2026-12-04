@@ -51,7 +51,7 @@ jobs:
         working-directory: ml
         run: python ou_roi.py
 
-       - name: Beat the bookmaker test
+      - name: Beat the bookmaker test
         continue-on-error: true
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
