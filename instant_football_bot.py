@@ -44,6 +44,7 @@ SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY", "")
 
 HEADLESS = os.getenv("HEADLESS", "1") == "1"
+SHOT_FIRST_ROUND = os.getenv("SHOT_FIRST_ROUND", "1") == "1"  # screenshots of the first round of each run
 DRY_RUN = os.getenv("DRY_RUN", "0") == "1"
 LEAGUES = [s.strip() for s in os.getenv("LEAGUES", "Spain,Germany").split(",") if s.strip()]
 FIXTURES_PER_LEAGUE = {"Germany": 9, "Spain": 10}
@@ -411,6 +412,20 @@ def debug_dump(page, tag):
         log.warning("debug dump failed: %s", e)
 
 
+_SHOT = {"on": False, "round": 0, "ou": set()}
+
+
+def maybe_shot(ctx, name):
+    """First round of a run only: save a phone-sized screenshot to debug/ so you can check the bot sees the right thing."""
+    if not _SHOT["on"]:
+        return
+    try:
+        safe = re.sub(r"[^A-Za-z0-9_.-]+", "_", name)
+        page_of(ctx).screenshot(path=str(DEBUG_DIR / f"first_round_{_SHOT['round']}_{safe}.png"))
+    except Exception as e:
+        log.warning("screenshot %s failed: %s", name, e)
+
+
 def find_ctx(page, wait_s=3):
     """The game widget may be in an iframe that loads late: poll the page and all frames."""
     deadline = time.time() + wait_s
@@ -635,6 +650,9 @@ def read_ou_lines(ctx, m):
             if data:
                 break
             close_popup(ctx, dd)  # back to a known closed state, then try again
+        if data and _SHOT["on"] and m["league"] not in _SHOT["ou"]:
+            _SHOT["ou"].add(m["league"])
+            maybe_shot(ctx, f"odds_{m['league']}_O-U_dropdown_open")
         if not data and "popup" not in _OU_DUMPED:
             _OU_DUMPED.append("popup")
             log.warning("O/U: dropdown not readable for %s (saving debug snapshot)", tag)
@@ -658,6 +676,19 @@ def read_ou_lines(ctx, m):
     return cols
 
 
+def shoot_list(ctx, name):
+    """Screenshot the top and the bottom of the list that is currently on screen."""
+    if not _SHOT["on"]:
+        return
+    scroll(ctx, "top")
+    ctx.wait_for_timeout(250)
+    maybe_shot(ctx, f"{name}_top")
+    scroll(ctx, 10)
+    ctx.wait_for_timeout(250)
+    maybe_shot(ctx, f"{name}_bottom")
+    scroll(ctx, "top")
+
+
 def scrape_league(ctx, league, round_no):
     """Full pre-match scrape for one league. Saves rows as it goes. Returns list of row dicts."""
     rows = {}
@@ -676,6 +707,7 @@ def scrape_league(ctx, league, round_no):
         got = collect(ctx, league, n)
         if market == "1X2" and not got:
             raise RuntimeError(f"{league}: no fixtures found on the 1X2 tab (see debug/ files)")
+        shoot_list(ctx, f"odds_{league}_{market}")
         for m in got.values():
             r = row_for(m)
             if len(m["odds"]) == n:
@@ -689,6 +721,7 @@ def scrape_league(ctx, league, round_no):
             row_for(m).update(lines)
 
     collect(ctx, league, 2, ou=True, on_row=on_row)
+    shoot_list(ctx, f"odds_{league}_O-U")
 
     out = list(rows.values())
     bad = [r["fixture_key"] for r in out if not (1 <= (r.get("home_stars") or 0) <= 5 and 1 <= (r.get("away_stars") or 0) <= 5)]
@@ -712,6 +745,7 @@ def scrape_results(ctx, leagues):
         expected = FIXTURES_PER_LEAGUE.get(league)
         res = {}
         scroll(ctx, "top", anchor="score")
+        maybe_shot(ctx, f"results_{league}_top")
         for _ in range(MAX_SCROLL_STEPS):
             text = re.sub(r"\s+", " ", ctx.locator("body").inner_text())
             for h, hg, ag, a in SCORE_RE.findall(text):
@@ -722,6 +756,10 @@ def scrape_results(ctx, leagues):
             if not scroll(ctx, SCROLL_FRACTION, anchor="score"):
                 break
             ctx.wait_for_timeout(300)
+        if _SHOT["on"]:
+            scroll(ctx, 10, anchor="score")
+            ctx.wait_for_timeout(250)
+            maybe_shot(ctx, f"results_{league}_bottom")
         out[league] = res
         log.info("%s: %d results scraped", league, len(res))
     return out
@@ -906,6 +944,18 @@ def on_results_page(ctx):
         return False
 
 
+def wait_results_page(ctx, timeout_s=20):
+    """The page navigates after 'Back to game'; wait until the results tabs are stable on screen."""
+    deadline = time.time() + timeout_s
+    ok = 0
+    while time.time() < deadline:
+        ok = ok + 1 if on_results_page(ctx) else 0
+        if ok >= 2:
+            return True
+        page_of(ctx).wait_for_timeout(500)
+    return False
+
+
 def wait_for_results(ctx, bet_league):
     """Fast-forward the match ('Skip to Result'), read the live scores, then press 'Back to game'.
     Returns {bet_league: {(home, away): (hg, ag)}} for what the live page showed."""
@@ -922,6 +972,7 @@ def wait_for_results(ctx, bet_league):
             back = ctx.locator(".back-to-game-btn:visible")
             if back.count():  # 'YOU WON / YOU LOST' popup: read the final scores first
                 live = parse_scores(ctx) or live
+                maybe_shot(ctx, "live_full_time_popup")
                 safe_click(back.first, 3000)
                 left_game = True
                 ctx.wait_for_timeout(1500)
@@ -948,7 +999,7 @@ def wait_for_results(ctx, bet_league):
 
 
 # ----------------------------------------------------------------- CYCLE
-def run_cycle(page, round_no):
+def run_cycle(page, round_no, first=False):
     """Returns 'ok', 'fail' or 'stop'."""
     n, loss = today_stats()
     if n >= MAX_BETS_PER_DAY or loss >= DAILY_LOSS_LIMIT:
@@ -956,6 +1007,8 @@ def run_cycle(page, round_no):
         return "stop"
 
     ctx = page
+    _SHOT.update(on=bool(first and SHOT_FIRST_ROUND), round=round_no)
+    _SHOT["ou"].clear()
     try:
         page.set_viewport_size({"width": 430, "height": 932})
         page.goto(INSTANT_URL, wait_until="domcontentloaded")
@@ -968,6 +1021,7 @@ def run_cycle(page, round_no):
         dismiss_dialog(ctx)
         dismiss_promo(ctx)
         clear_slip(ctx)
+        maybe_shot(ctx, "odds_page_landing")
 
         by_league = {}
         for league in LEAGUES:
@@ -999,12 +1053,14 @@ def run_cycle(page, round_no):
                     clear_slip(ctx)
                     continue
                 raise
+        maybe_shot(ctx, "bet_slip_ready")
         if DRY_RUN:
             return "ok"
 
         live = wait_for_results(ctx, sel["league"])
         results = {lg: dict(v) for lg, v in live.items()}
-        if on_results_page(ctx):
+        if wait_results_page(ctx):
+            maybe_shot(ctx, "results_page")
             for lg, res in scrape_results(ctx, list(by_league)).items():
                 results.setdefault(lg, {}).update(res)
         else:
@@ -1061,9 +1117,11 @@ def main():
             ensure_login(page)
             round_no = next_round_no()
             fails = 0
+            first = True
             while True:
                 started = time.time()
-                status = run_cycle(page, round_no)
+                status = run_cycle(page, round_no, first)
+                first = False
                 if status == "stop":
                     break
                 fails = fails + 1 if status == "fail" else 0
