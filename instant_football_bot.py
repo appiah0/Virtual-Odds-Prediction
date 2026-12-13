@@ -41,7 +41,7 @@ INSTANT_URL = os.getenv("INSTANT_URL") or (
 PHONE = os.environ.get("SPORTYBET_PHONE")
 PASSWORD = os.environ.get("SPORTYBET_PASSWORD")
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
-SUPABASE_KEY = os.environ.get("SUPABASE_KEY", "")
+SUPABASE_KEY = os.getenv("SUPABASE_KEY", "")
 
 HEADLESS = os.getenv("HEADLESS", "1") == "1"
 DRY_RUN = os.getenv("DRY_RUN", "0") == "1"
@@ -263,6 +263,7 @@ DIAG_JS = r"""
       ' | x' + Math.round(r.left) + ' y' + Math.round(r.top); })
 """
 
+BAD_CODES = {"FULL", "HALF", "TIME", "GHS"}  # labels that look like team codes
 SCORE_RE = re.compile(r"\b([A-Z]{3,4}) (\d+)\s?-\s?(\d+) ([A-Z]{3,4})\b")
 
 # ----------------------------------------------------------------- STORAGE (SQLite + Supabase)
@@ -352,6 +353,10 @@ def today_stats():
             "FROM bets WHERE date(ts)=date('now','localtime')"
         ).fetchone()
     return r["n"], r["s"] - r["p"]  # bets today, net loss today (this run's database)
+
+
+class LoginChallenge(Exception):
+    """SportyBet asked for a human check (2-factor code / captcha). Never retried, never bypassed."""
 
 
 class BetRejected(RuntimeError):
@@ -468,7 +473,24 @@ def ensure_login(page):
     page.wait_for_timeout(5000)
     if not logged_in(page):
         debug_dump(page, "login_failed")
-        raise RuntimeError("Login failed (captcha/OTP/wrong selectors?)")
+        try:
+            if page.get_by_text("credentials are invalid", exact=False).first.is_visible():
+                raise LoginChallenge(
+                    "SportyBet says: 'The credentials are invalid'. Check SPORTYBET_PHONE / SPORTYBET_PASSWORD "
+                    "(log in by hand with the same values first). Stopping after one attempt so the account "
+                    "isn't locked by repeated wrong logins.")
+        except PWError:
+            pass
+        for marker in ("Verify 2 Factor Auth Code", "Solve Question Below", "2 Factor Auth"):
+            try:
+                if page.get_by_text(marker, exact=False).first.is_visible():
+                    raise LoginChallenge(
+                        "SportyBet is asking for a 2-factor code / captcha for this account. The bot does not "
+                        "bypass that. Stopping so repeated attempts don't lock the account. Use a saved "
+                        "session instead (see SPORTYBET_STATE) or the account that already logs in.")
+            except PWError:
+                pass
+        raise RuntimeError("Login failed (wrong password / changed page?)")
     page.context.storage_state(path=STATE_FILE)
     log.info("Logged in.")
 
@@ -693,7 +715,8 @@ def scrape_results(ctx, leagues):
         for _ in range(MAX_SCROLL_STEPS):
             text = re.sub(r"\s+", " ", ctx.locator("body").inner_text())
             for h, hg, ag, a in SCORE_RE.findall(text):
-                res[(h, a)] = (int(hg), int(ag))
+                if h not in BAD_CODES and a not in BAD_CODES:
+                    res[(h, a)] = (int(hg), int(ag))
             if expected and len(res) >= expected:
                 break
             if not scroll(ctx, SCROLL_FRACTION, anchor="score"):
@@ -869,32 +892,59 @@ def place_bet(ctx):
     return ticket
 
 
-def wait_for_results(ctx):
+def parse_scores(ctx):
+    text = re.sub(r"\s+", " ", ctx.locator("body").inner_text())
+    return {(h, a): (int(hg), int(ag)) for h, hg, ag, a in SCORE_RE.findall(text)
+            if h not in BAD_CODES and a not in BAD_CODES}
+
+
+def on_results_page(ctx):
+    try:
+        return bool(ctx.get_by_text("Total Won", exact=False).count()
+                    and ctx.get_by_text("Next Round", exact=False).count())
+    except PWError:
+        return False
+
+
+def wait_for_results(ctx, bet_league):
+    """Fast-forward the match ('Skip to Result'), read the live scores, then press 'Back to game'.
+    Returns {bet_league: {(home, away): (hg, ag)}} for what the live page showed."""
     page = page_of(ctx)
     deadline = time.time() + RESULT_TIMEOUT_MS / 1000
+    live, left_game = {}, False
     while time.time() < deadline:
         try:
             skip = ctx.get_by_text("Skip to Result", exact=True).first
             if skip.is_visible():
-                skip.click()
-            if ctx.get_by_text("Total Won", exact=False).count() and \
-               ctx.get_by_text("Next Round", exact=False).first.is_visible():
+                safe_click(skip, 3000)  # jump straight to full time
+                ctx.wait_for_timeout(600)
+                continue
+            back = ctx.locator(".back-to-game-btn:visible")
+            if back.count():  # 'YOU WON / YOU LOST' popup: read the final scores first
+                live = parse_scores(ctx) or live
+                safe_click(back.first, 3000)
+                left_game = True
+                ctx.wait_for_timeout(1500)
+                continue
+            if on_results_page(ctx):
                 break
+            if left_game and ctx.get_by_text("1X2", exact=True).first.is_visible():
+                break  # back in the odds list instead of a results page
+            if ctx.get_by_text("YOU WON", exact=True).first.is_visible():
+                closer = ctx.locator("[class*='close' i]:visible").first
+                if closer.count():
+                    safe_click(closer, 2000)
+                else:
+                    page.keyboard.press("Escape")
         except PWError:
             pass
-        page.wait_for_timeout(1000)
+        page.wait_for_timeout(500)
     else:
         raise RuntimeError("timed out waiting for results")
-    try:  # close the "YOU WON" popup without advancing to the next round
-        if ctx.get_by_text("YOU WON", exact=True).first.is_visible():
-            closer = ctx.locator("[class*='close' i]:visible").first
-            if closer.count():
-                closer.click()
-            else:
-                page.keyboard.press("Escape")
-            page.wait_for_timeout(500)
-    except PWError:
-        pass
+    if not live:  # results page came first: nothing to capture here, scrape_results handles it
+        return {}
+    log.info("Live page scores captured: %d (%s)", len(live), bet_league)
+    return {bet_league: live}
 
 
 # ----------------------------------------------------------------- CYCLE
@@ -927,7 +977,6 @@ def run_cycle(page, round_no):
 
         if not by_league:
             raise RuntimeError("no league returned any fixtures")
-
         global MIN_ODDS
         rejections = 0
         while True:
@@ -953,8 +1002,13 @@ def run_cycle(page, round_no):
         if DRY_RUN:
             return "ok"
 
-        wait_for_results(ctx)
-        results = scrape_results(ctx, list(by_league))
+        live = wait_for_results(ctx, sel["league"])
+        results = {lg: dict(v) for lg, v in live.items()}
+        if on_results_page(ctx):
+            for lg, res in scrape_results(ctx, list(by_league)).items():
+                results.setdefault(lg, {}).update(res)
+        else:
+            log.warning("No results tabs on screen; only the live page scores were captured")
         outcome_of = {}
         for league, rows in by_league.items():
             for r in rows:
@@ -989,6 +1043,14 @@ def main():
         browser = p.chromium.launch(headless=HEADLESS, args=["--disable-blink-features=AutomationControlled"])
         kw = dict(viewport={"width": 1100, "height": 900}, locale="en-GH", timezone_id="Africa/Accra",
                   user_agent=USER_AGENT)
+        saved = os.getenv("SPORTYBET_STATE")  # JSON from save_login_session.py (a login you did by hand)
+        if saved:
+            try:
+                json.loads(saved)
+                Path(STATE_FILE).write_text(saved, encoding="utf-8")
+                log.info("Using the saved SportyBet session from SPORTYBET_STATE")
+            except ValueError:
+                log.error("SPORTYBET_STATE is not valid JSON; ignoring it")
         if Path(STATE_FILE).exists():
             kw["storage_state"] = STATE_FILE
         context = browser.new_context(**kw)
