@@ -1040,6 +1040,7 @@ def wait_for_results(ctx, bet_league):
     t0 = time.time()
     deadline = t0 + RESULT_TIMEOUT_MS / 1000
     live, left_game, shots = {}, False, set()
+    view_clicked, view_at = False, 0.0
     while time.time() < deadline:
         for sec in (3, 8):
             if time.time() - t0 >= sec and sec not in shots:
@@ -1052,10 +1053,20 @@ def wait_for_results(ctx, bet_league):
                 ctx.wait_for_timeout(600)
                 continue
             back = ctx.locator(".back-to-game-btn:visible")
-            if back.count():  # live page sheet: read the final scores first
+            if back.count():  # live page sheet (YOU WON / results): read the final scores first
                 live = parse_scores(ctx) or live
-                maybe_shot(ctx, "flow_live_page_sheet")
-                safe_click(back.first, 3000)
+                view = ctx.locator('[data-op="iv-don-result-view-details"]:visible')
+                if view.count() and not view_clicked:
+                    maybe_shot(ctx, "flow_live_page_sheet")
+                    safe_click(view.first, 3000)  # 'View all results' -> results of every league
+                    view_clicked, view_at = True, time.time()
+                    ctx.wait_for_timeout(2000)
+                    maybe_shot(ctx, "flow_after_view_all_results")
+                    continue
+                if view_clicked and time.time() - view_at < 8:
+                    ctx.wait_for_timeout(500)  # give the results page time to open
+                    continue
+                safe_click(back.first, 3000)  # 'View all results' did not lead anywhere: fall back
                 left_game = True
                 ctx.wait_for_timeout(1500)
                 continue
