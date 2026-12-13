@@ -886,6 +886,28 @@ def set_stake_with_keypad(ctx):
     ctx.wait_for_timeout(300)
 
 
+def select_skip_speed(ctx):
+    """Open Bets screen: choose Simulation Speed = Skip so Kick Off jumps straight to the result."""
+    maybe_shot(ctx, "flow_open_bets_before_skip")
+    for _ in range(2):  # a second tap is harmless (it is a radio-style choice)
+        try:
+            sk = ctx.get_by_text("Skip", exact=True).first
+            sk.wait_for(state="visible", timeout=4000)
+            safe_click(sk, 3000)
+        except (PWError, PWTimeout):
+            log.warning("Could not tap 'Skip' under Simulation Speed")
+            break
+        ctx.wait_for_timeout(300)
+    try:
+        info = ctx.evaluate("""() => { const e = [...document.querySelectorAll('*')].find(x =>
+            x.children.length === 0 && x.textContent.trim() === 'Skip' && x.getClientRects().length);
+            return e ? [e.className, e.parentElement && e.parentElement.className].join(' | ') : null; }""")
+        log.info("Simulation speed 'Skip' element classes: %s", info)
+    except PWError:
+        pass
+    maybe_shot(ctx, "flow_open_bets_after_skip")
+
+
 def place_bet(ctx):
     """NOT retried: once Confirm is clicked we must never double-place."""
     stake = ctx.locator(STAKE_SPAN).first
@@ -922,10 +944,7 @@ def place_bet(ctx):
         raise RuntimeError("bet was not accepted: no Kick Off screen and no error dialog")
     m = re.search(r"Ticket ID:\s*(\d+)", ctx.locator("body").inner_text())
     ticket = m.group(1) if m else "unknown"
-    try:
-        click_text(ctx, "Skip", exact=True, timeout=3000)
-    except (PWError, PWTimeout):
-        pass
+    select_skip_speed(ctx)
     click_text(ctx, "Kick Off", exact=True)
     return ticket
 
@@ -945,7 +964,7 @@ def on_results_page(ctx):
 
 
 def wait_results_page(ctx, timeout_s=20):
-    """The page navigates after 'Back to game'; wait until the results tabs are stable on screen."""
+    """Wait until the results tabs are stable on screen."""
     deadline = time.time() + timeout_s
     ok = 0
     while time.time() < deadline:
@@ -956,43 +975,102 @@ def wait_results_page(ctx, timeout_s=20):
     return False
 
 
-def wait_for_results(ctx, bet_league):
-    """Fast-forward the match ('Skip to Result'), read the live scores, then press 'Back to game'.
-    Returns {bet_league: {(home, away): (hg, ag)}} for what the live page showed."""
+CLOSE_POPUP_JS = r"""
+() => {  // the small clickable icon (the X) just above-right of the 'YOU WON' title
+  const vis = e => e.getClientRects().length > 0;
+  const y = [...document.querySelectorAll('*')].find(e => e.children.length === 0 && vis(e) &&
+      (e.textContent || '').trim() === 'YOU WON');
+  if (!y) return null;
+  const r0 = y.getBoundingClientRect();
+  const ycy = r0.top + r0.height / 2, ycx = r0.left + r0.width / 2;
+  let best = null;
+  for (const e of document.querySelectorAll('*')) {
+    if (!vis(e)) continue;
+    const r = e.getBoundingClientRect();
+    if (r.width < 8 || r.width > 70 || r.height < 8 || r.height > 70) continue;
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    if (cy >= ycy || ycy - cy > 160 || cx <= ycx) continue;
+    if (!best || cx > best.x) best = {x: cx, y: cy};
+  }
+  return best;
+}
+"""
+
+
+def close_win_popup(ctx):
+    """Results page with the 'YOU WON' popup on top: tap its X. Returns True if a popup was closed."""
     page = page_of(ctx)
-    deadline = time.time() + RESULT_TIMEOUT_MS / 1000
-    live, left_game = {}, False
+    try:
+        if not ctx.get_by_text("YOU WON", exact=True).first.is_visible():
+            return False
+        if ctx.locator(".back-to-game-btn:visible").count():
+            return False  # that is the live-page sheet, handled separately
+    except PWError:
+        return False
+    maybe_shot(ctx, "flow_you_won_popup")
+    for css in ('[class*="close" i]:visible', '[data-op*="close" i]:visible'):
+        try:
+            loc = ctx.locator(css)
+            if loc.count():
+                safe_click(loc.first, 2000)
+                ctx.wait_for_timeout(500)
+                if not ctx.get_by_text("YOU WON", exact=True).first.is_visible():
+                    return True
+        except PWError:
+            pass
+    try:  # fall back to clicking where the X is drawn
+        pos = ctx.evaluate(CLOSE_POPUP_JS)
+        if pos:
+            page.mouse.click(pos["x"], pos["y"])
+            ctx.wait_for_timeout(500)
+            if not ctx.get_by_text("YOU WON", exact=True).first.is_visible():
+                return True
+    except PWError:
+        pass
+    page.keyboard.press("Escape")
+    ctx.wait_for_timeout(400)
+    return True
+
+
+def wait_for_results(ctx, bet_league):
+    """After Kick Off: tap 'Skip to Result' if shown, close the 'YOU WON' popup with its X, and stop once the
+    results tabs are on screen. If the game opens the live page instead, read the bet league's final scores
+    there and press 'Back to game'. Returns the live-page scores (possibly {})."""
+    page = page_of(ctx)
+    t0 = time.time()
+    deadline = t0 + RESULT_TIMEOUT_MS / 1000
+    live, left_game, shots = {}, False, set()
     while time.time() < deadline:
+        for sec in (3, 8):
+            if time.time() - t0 >= sec and sec not in shots:
+                shots.add(sec)
+                maybe_shot(ctx, f"flow_after_kickoff_{sec}s")
         try:
             skip = ctx.get_by_text("Skip to Result", exact=True).first
             if skip.is_visible():
-                safe_click(skip, 3000)  # jump straight to full time
+                safe_click(skip, 3000)
                 ctx.wait_for_timeout(600)
                 continue
             back = ctx.locator(".back-to-game-btn:visible")
-            if back.count():  # 'YOU WON / YOU LOST' popup: read the final scores first
+            if back.count():  # live page sheet: read the final scores first
                 live = parse_scores(ctx) or live
-                maybe_shot(ctx, "live_full_time_popup")
+                maybe_shot(ctx, "flow_live_page_sheet")
                 safe_click(back.first, 3000)
                 left_game = True
                 ctx.wait_for_timeout(1500)
+                continue
+            if close_win_popup(ctx):
                 continue
             if on_results_page(ctx):
                 break
             if left_game and ctx.get_by_text("1X2", exact=True).first.is_visible():
                 break  # back in the odds list instead of a results page
-            if ctx.get_by_text("YOU WON", exact=True).first.is_visible():
-                closer = ctx.locator("[class*='close' i]:visible").first
-                if closer.count():
-                    safe_click(closer, 2000)
-                else:
-                    page.keyboard.press("Escape")
         except PWError:
             pass
         page.wait_for_timeout(500)
     else:
         raise RuntimeError("timed out waiting for results")
-    if not live:  # results page came first: nothing to capture here, scrape_results handles it
+    if not live:
         return {}
     log.info("Live page scores captured: %d (%s)", len(live), bet_league)
     return {bet_league: live}
@@ -1021,7 +1099,6 @@ def run_cycle(page, round_no, first=False):
         dismiss_dialog(ctx)
         dismiss_promo(ctx)
         clear_slip(ctx)
-        maybe_shot(ctx, "odds_page_landing")
 
         by_league = {}
         for league in LEAGUES:
@@ -1053,14 +1130,12 @@ def run_cycle(page, round_no, first=False):
                     clear_slip(ctx)
                     continue
                 raise
-        maybe_shot(ctx, "bet_slip_ready")
         if DRY_RUN:
             return "ok"
 
         live = wait_for_results(ctx, sel["league"])
         results = {lg: dict(v) for lg, v in live.items()}
         if wait_results_page(ctx):
-            maybe_shot(ctx, "results_page")
             for lg, res in scrape_results(ctx, list(by_league)).items():
                 results.setdefault(lg, {}).update(res)
         else:
